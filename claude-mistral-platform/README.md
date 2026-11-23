@@ -16,6 +16,8 @@ Keine Abhängigkeiten: nur Python 3.10+ (Standardbibliothek).
 |---|---|
 | `orchestrator.py` | Kernlogik: Entwurf → Gegenprüfung → Überarbeitung → Zusammenfassung |
 | `providers.py` | Aufrufe der Anthropic- und Mistral-API |
+| `app_desktop.py` | Desktop-App mit Fenster (Tkinter), Schlüssel direkt eingeben |
+| `settings_store.py` | Lokale Einstellungsdatei (optional, Rechte 600) |
 | `server.py` | Web-App (Server + Oberfläche) |
 | `static/index.html` | Oberfläche der Web-App |
 | `cli.py` | Kommandozeilen-Programm |
@@ -37,6 +39,25 @@ Keine Abhängigkeiten: nur Python 3.10+ (Standardbibliothek).
    `.env` steht in `.gitignore` und wird nicht committet.
 
 ## 2. Starten
+
+### Desktop-App (empfohlen für den Eigenbetrieb)
+
+```bash
+cd claude-mistral-platform
+python3 app_desktop.py
+```
+
+Ein Fenster öffnet sich. Du trägst die API-Schlüssel direkt dort ein, stellst die Aufgabe
+und liest Endantwort und Verlauf in Tabs. Kein Browser, kein Server, keine Ports.
+
+- **Schlüssel speichern** ist standardmäßig aus. Nur wenn du das Häkchen setzt, landen
+  die Werte in `~/.claude_mistral/settings.json` (Rechte 600, nur für deinen Benutzer lesbar).
+  Ohne Häkchen gelten die Schlüssel nur bis zum Schließen des Fensters.
+- **Gespeicherte löschen** entfernt diese Datei.
+- Startwerte kommen aus der gespeicherten Datei, sonst aus Umgebungsvariablen bzw. `.env`.
+
+Voraussetzung: Tkinter. Es ist bei Python auf Windows und macOS meist dabei. Unter Linux:
+`sudo apt install python3-tk` (Debian/Ubuntu).
 
 ### Web-App
 
@@ -106,6 +127,9 @@ Anzahl Prüfrunden: 1–3 (Standard 2). Mehr Runden = genauer, aber langsamer un
 | `APP_TOKEN` | – | Zugriffstoken für die Web-App. Pflicht, sobald `HOST` nicht Loopback ist |
 | `HOST` | `127.0.0.1` | Adresse der Web-App |
 | `PORT` | `8000` | Port der Web-App |
+
+Bei der Desktop-App gelten Schlüssel und Modelle aus dem Fenster, die Variablen
+`ANTHROPIC_API_KEY` usw. dienen nur als Startwerte.
 
 Modellnamen bitte vor dem Einsatz in der jeweiligen Dokumentation prüfen, da sich
 Modelle ändern. Preise stehen auf den Anbieterseiten; hier nichts davon fest eingetragen.
