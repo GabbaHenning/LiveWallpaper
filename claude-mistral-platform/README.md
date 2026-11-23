@@ -20,7 +20,8 @@ Keine Abhängigkeiten: nur Python 3.10+ (Standardbibliothek).
 | `static/index.html` | Oberfläche der Web-App |
 | `cli.py` | Kommandozeilen-Programm |
 | `config.py` | Liest optional eine `.env`-Datei |
-| `tests/test_orchestrator.py` | Tests der Ablauflogik (ohne echte API) |
+| `tests/test_orchestrator.py` | Tests der Ablauflogik inkl. Ausfälle (ohne echte API) |
+| `tests/test_server.py` | Tests für Token-Schutz und Bindung |
 
 ## 1. Einrichtung
 
@@ -47,7 +48,15 @@ python3 server.py
 Dann im Browser http://127.0.0.1:8000 öffnen. Oben auf der Seite steht, ob beide
 Schlüssel erkannt wurden.
 
+Wenn `APP_TOKEN` gesetzt ist, fragt die Seite beim ersten Zugriff nach diesem Token.
+Die Eingabe bleibt nur für die laufende Browser-Sitzung gespeichert.
+
 Port ändern: `PORT=9000 python3 server.py`
+
+**Zugriffsschutz:** Setze in `.env` ein `APP_TOKEN`. Dann verlangt jede API-Anfrage dieses
+Token (Header `Authorization: Bearer …`). Ohne Token startet der Server nur auf
+`127.0.0.1`. Der Versuch, ihn ohne Token auf einer anderen Adresse zu starten, wird
+verweigert.
 
 ### Kommandozeile
 
@@ -76,6 +85,14 @@ python3 -m unittest discover -s tests -v
 5. **Endantwort:** Nach der letzten Runde fasst Claude beide Antworten zusammen und
    berücksichtigt offene Kritik. Widersprüche werden benannt.
 
+**Ausfall eines Modells:** Scheitert ein Aufruf (z.B. fehlender Schlüssel, Netzwerk,
+Rate-Limit), läuft der Ablauf mit dem anderen Modell weiter:
+- Das verbleibende Modell prüft nur die eigene Antwort (Selbstprüfung).
+- Die Endantwort entsteht ohne Zusammenführung, bzw. vom verbleibenden Modell.
+- Die Oberfläche zeigt die Ausfälle als Warnung an, die Antwort enthält den Modus
+  `nur Claude` bzw. `nur Mistral`. Die CLI gibt die Warnungen auf stderr aus.
+- Fallen beide aus, bricht der Lauf mit Fehlermeldung ab.
+
 Anzahl Prüfrunden: 1–3 (Standard 2). Mehr Runden = genauer, aber langsamer und teurer.
 
 ## 4. Konfiguration (Umgebungsvariablen oder `.env`)
@@ -86,6 +103,7 @@ Anzahl Prüfrunden: 1–3 (Standard 2). Mehr Runden = genauer, aber langsamer un
 | `MISTRAL_API_KEY` | – | Pflicht |
 | `CLAUDE_MODEL` | `claude-sonnet-5-5` | Claude-Modell |
 | `MISTRAL_MODEL` | `mistral-large-latest` | Mistral-Modell |
+| `APP_TOKEN` | – | Zugriffstoken für die Web-App. Pflicht, sobald `HOST` nicht Loopback ist |
 | `HOST` | `127.0.0.1` | Adresse der Web-App |
 | `PORT` | `8000` | Port der Web-App |
 
@@ -100,14 +118,18 @@ Modelle ändern. Preise stehen auf den Anbieterseiten; hier nichts davon fest ei
 | `HTTP 401 … invalid x-api-key` | Schlüssel falsch oder widerrufen. Neuen Schlüssel erzeugen. |
 | `HTTP 429` | Rate-Limit oder Guthaben erschöpft. Kurz warten bzw. Abrechnung prüfen. |
 | `HTTP 404` mit Modellnamen | Modell existiert nicht (mehr). `CLAUDE_MODEL` / `MISTRAL_MODEL` anpassen. |
+| `Zugriffstoken fehlt oder ist falsch` | In der Oberfläche den Token eingeben (oder `APP_TOKEN` in `.env` prüfen). |
+| `Start abgebrochen: Ohne APP_TOKEN …` | Entweder `HOST=127.0.0.1` lassen oder `APP_TOKEN` setzen. |
+| Antwort mit Warnung „ist ausgefallen“ | Ein Modell fiel aus, die Antwort kommt vom anderen. Ursache steht in der Warnung. |
 | `Verbindung zu … fehlgeschlagen` | Keine Internetverbindung oder Firmen-Proxy/Firewall blockiert den Host (`api.anthropic.com`, `api.mistral.ai`). |
 | Web-App lädt, aber Anfrage hängt lange | Normal: mehrere Modellaufrufe hintereinander, je nach Runden 1–5 Minuten. |
 | Port belegt | `PORT=8001 python3 server.py` |
 
 ## 6. Hinweise
 
-- Die Web-App ist standardmäßig nur auf `127.0.0.1` erreichbar. Nicht ohne
-  Zugriffsschutz ins Netz stellen: jeder Erreichbare könnte deine API-Schlüssel
-  kostenpflichtig nutzen.
+- Die Web-App ist standardmäßig nur auf `127.0.0.1` erreichbar. Für den Zugriff aus
+  dem Netz immer `APP_TOKEN` setzen. Ohne Token könnte jeder Erreichbare deine
+  API-Schlüssel kostenpflichtig nutzen. Der Server ist für den Betrieb hinter einem
+  HTTPS-Reverse-Proxy gedacht, er spricht selbst kein TLS.
 - Jede Aufgabe löst mehrere kostenpflichtige Aufrufe aus (bei 2 Runden grob 8–10 Aufrufe).
 - Modellausgaben werden in der Oberfläche als reiner Text angezeigt, nicht als HTML.

@@ -52,10 +52,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Fehler: {exc}", file=sys.stderr)
         return 1
 
+    for warning in result.warnings:
+        print(f"Warnung: {warning}", file=sys.stderr)
     if not args.verbose:
         print(result.final)
     status = "Einigung nach Prüfung" if result.converged else "keine vollständige Einigung, offene Punkte eingearbeitet"
-    print(f"\n[{result.rounds_run} Prüfrunde(n), {status}]", file=sys.stderr)
+    mode = "" if result.mode == "dual" else f", Modus: {result.mode}"
+    print(f"\n[{result.rounds_run} Prüfrunde(n), {status}{mode}]", file=sys.stderr)
     return 0
 
 

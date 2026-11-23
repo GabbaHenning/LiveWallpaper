@@ -45,6 +45,8 @@
   .tag.ok { color: var(--ok); border-color: var(--ok); }
   .tag.warn { color: var(--warn); border-color: var(--warn); }
   .step-body { margin-top: 10px; color: var(--fg); }
+  .warn-box { border: 1px solid var(--warn); border-radius: 12px; padding: 10px 16px; margin-bottom: 16px; color: var(--warn); }
+  .warn-box p { margin: 4px 0; }
   @media (max-width: 480px) { main { padding: 16px 12px 48px; } button { width: 100%; } }
 </style>
 </head>
@@ -69,6 +71,7 @@
   </div>
 
   <div id="result" hidden>
+    <div id="warnings" class="warn-box" hidden></div>
     <h2>Endantwort</h2>
     <div class="card final"><pre id="final"></pre></div>
     <h2>Verlauf</h2>
@@ -82,9 +85,30 @@
   const LABEL = { draft: "Entwurf", review: "Prüfung", revision: "Überarbeitung", final: "Endantwort" };
   const NAME = { claude: "Claude", mistral: "Mistral" };
 
+  // Token nur für die Browser-Sitzung merken (sessionStorage), nie in der Seite selbst.
+  function getToken() {
+    try { return sessionStorage.getItem("appToken") || ""; } catch (_) { return ""; }
+  }
+  function setToken(t) {
+    try { sessionStorage.setItem("appToken", t); } catch (_) { /* privater Modus: ohne Speicher */ }
+  }
+
+  // Fragt bei 401 nach dem Token und wiederholt die Anfrage einmal.
+  async function api(path, opts = {}, retry = true) {
+    const headers = Object.assign({}, opts.headers || {}, { "Authorization": "Bearer " + getToken() });
+    const res = await fetch(path, Object.assign({}, opts, { headers }));
+    if (res.status === 401 && retry) {
+      const t = window.prompt("Zugriffstoken für diese Plattform eingeben (APP_TOKEN aus der .env):", "");
+      if (t) { setToken(t.trim()); return api(path, opts, false); }
+    }
+    return res;
+  }
+
   async function loadHealth() {
     try {
-      const h = await (await fetch("/api/health")).json();
+      const hres = await api("/api/health");
+      if (!hres.ok) { $("keys").textContent = "Zugriff verweigert: Token fehlt oder ist falsch."; return; }
+      const h = await hres.json();
       const parts = [];
       parts.push(`Claude (${h.claude_model}): ${h.anthropic_key_set ? "Schlüssel vorhanden" : '<span class="bad">ANTHROPIC_API_KEY fehlt</span>'}`);
       parts.push(`Mistral (${h.mistral_model}): ${h.mistral_key_set ? "Schlüssel vorhanden" : '<span class="bad">MISTRAL_API_KEY fehlt</span>'}`);
@@ -129,7 +153,7 @@
     btn.disabled = true;
     status.textContent = "Claude und Mistral arbeiten … das dauert je nach Runden einige Minuten.";
     try {
-      const res = await fetch("/api/run", {
+      const res = await api("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ task, rounds: Number($("rounds").value) }),
@@ -138,11 +162,21 @@
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
       $("final").textContent = data.final;
+      const warn = $("warnings");
+      warn.textContent = "";
+      (data.warnings || []).forEach((w) => {
+        const p = document.createElement("p");
+        p.className = "warn-line";
+        p.textContent = "⚠ " + w;
+        warn.appendChild(p);
+      });
+      warn.hidden = !(data.warnings && data.warnings.length);
       renderSteps(data.steps);
       $("result").hidden = false;
-      status.textContent = data.converged
-        ? `Fertig. Beide Prüfungen ohne Mängel (${data.rounds_run} Runde(n)).`
-        : `Fertig. Nach ${data.rounds_run} Runde(n) blieben Punkte offen, sie sind in der Endantwort eingearbeitet.`;
+      const modeNote = data.mode === "dual" ? "" : " (nur ein Modell verfügbar)";
+      status.textContent = (data.converged
+        ? `Fertig. Alle Prüfungen ohne Mängel (${data.rounds_run} Runde(n)).`
+        : `Fertig. Nach ${data.rounds_run} Runde(n) blieben Punkte offen, sie sind in der Endantwort eingearbeitet.`) + modeNote;
     } catch (err) {
       status.classList.add("err");
       status.textContent = "Fehler: " + err.message;

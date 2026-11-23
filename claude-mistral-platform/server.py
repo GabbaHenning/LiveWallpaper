@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 from dataclasses import asdict
@@ -16,6 +17,19 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_TASK_CHARS = 8000
 MAX_BODY_BYTES = 64_000
 MAX_ROUNDS = 3
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def check_bind(host: str, token: str) -> str | None:
+    """Gibt eine Fehlermeldung zurück, wenn der Start unsicher wäre, sonst None."""
+    if not token and host not in LOOPBACK_HOSTS:
+        return ("Start abgebrochen: Ohne APP_TOKEN darf der Server nur auf 127.0.0.1 laufen. "
+                "Setze APP_TOKEN in der .env, bevor du HOST änderst.")
+    return None
+
+
+def token_matches(provided: str, expected: str) -> bool:
+    return bool(expected) and hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -30,6 +44,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _authorized(self) -> bool:
+        expected = os.environ.get("APP_TOKEN", "").strip()
+        if not expected:
+            # Ohne Token nur für Loopback-Bindung gedacht (siehe check_bind).
+            return True
+        auth = self.headers.get("Authorization", "")
+        provided = auth[7:] if auth.startswith("Bearer ") else self.headers.get("X-App-Token", "")
+        return token_matches(provided.strip(), expected)
+
     def _json(self, status: int, payload: dict) -> None:
         self._send(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                    "application/json; charset=utf-8")
@@ -39,6 +62,9 @@ class Handler(BaseHTTPRequestHandler):
             body = (STATIC_DIR / "index.html").read_bytes()
             self._send(200, body, "text/html; charset=utf-8")
         elif self.path == "/api/health":
+            if not self._authorized():
+                self._json(401, {"error": "Zugriffstoken fehlt oder ist falsch."})
+                return
             self._json(200, {
                 "anthropic_key_set": bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()),
                 "mistral_key_set": bool(os.environ.get("MISTRAL_API_KEY", "").strip()),
@@ -51,6 +77,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         if self.path != "/api/run":
             self._json(404, {"error": "Nicht gefunden"})
+            return
+        if not self._authorized():
+            self._json(401, {"error": "Zugriffstoken fehlt oder ist falsch."})
             return
 
         try:
@@ -104,6 +133,9 @@ def main() -> None:
     config.load_env()
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8000"))
+    problem = check_bind(host, os.environ.get("APP_TOKEN", "").strip())
+    if problem:
+        raise SystemExit(problem)
     httpd = make_server(host, port)
     print(f"Claude + Mistral läuft auf http://{host}:{port}  (Strg+C zum Beenden)")
     try:
