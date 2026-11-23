@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude + Mistral</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --fg: #1d1d1b; --muted: #6b6b66; --card: #ffffff; --line: #deddd8;
+    --accent: #c15f3c; --accent-fg: #ffffff; --ok: #2f7d4f; --warn: #a2621a; --err: #b03a3a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1b1b19; --fg: #ececE6; --muted: #9a9a93; --card: #252523; --line: #3a3a37;
+      --accent: #d9774f; --accent-fg: #1b1b19; --ok: #5fb47f; --warn: #d9a25a; --err: #e07a7a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1b19; --fg: #ececE6; --muted: #9a9a93; --card: #252523; --line: #3a3a37;
+    --accent: #d9774f; --accent-fg: #1b1b19; --ok: #5fb47f; --warn: #d9a25a; --err: #e07a7a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  textarea { width: 100%; min-height: 140px; resize: vertical; padding: 12px; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  label { color: var(--muted); font-size: 0.95rem; }
+  select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  button { font: inherit; font-weight: 600; background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 8px; padding: 10px 18px; cursor: pointer; }
+  button:disabled { opacity: 0.55; cursor: wait; }
+  .status { color: var(--muted); font-size: 0.95rem; }
+  .status.err { color: var(--err); }
+  .keys { font-size: 0.9rem; color: var(--muted); }
+  .keys .bad { color: var(--err); font-weight: 600; }
+  h2 { font-size: 1.1rem; margin: 24px 0 8px; }
+  pre { white-space: pre-wrap; word-wrap: break-word; margin: 0; font: inherit; }
+  .final { font-size: 1.02rem; }
+  details { border-top: 1px solid var(--line); padding: 10px 0; }
+  details:first-of-type { border-top: 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  .tag { display: inline-block; font-size: 0.78rem; font-weight: 600; border-radius: 999px; padding: 1px 8px; margin-left: 6px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.ok { color: var(--ok); border-color: var(--ok); }
+  .tag.warn { color: var(--warn); border-color: var(--warn); }
+  .step-body { margin-top: 10px; color: var(--fg); }
+  @media (max-width: 480px) { main { padding: 16px 12px 48px; } button { width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Claude + Mistral</h1>
+  <p class="sub">Beide Modelle erarbeiten eine Antwort, prüfen sich gegenseitig und fassen am Ende zusammen.</p>
+
+  <div class="card">
+    <textarea id="task" placeholder="Deine Aufgabe oder Frage …" maxlength="8000"></textarea>
+    <div class="row">
+      <label for="rounds">Prüfrunden</label>
+      <select id="rounds">
+        <option value="1">1</option>
+        <option value="2" selected>2</option>
+        <option value="3">3</option>
+      </select>
+      <button id="run">Gemeinsam bearbeiten</button>
+      <span id="status" class="status"></span>
+    </div>
+    <div id="keys" class="keys row"></div>
+  </div>
+
+  <div id="result" hidden>
+    <h2>Endantwort</h2>
+    <div class="card final"><pre id="final"></pre></div>
+    <h2>Verlauf</h2>
+    <div class="card" id="steps"></div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const LABEL = { draft: "Entwurf", review: "Prüfung", revision: "Überarbeitung", final: "Endantwort" };
+  const NAME = { claude: "Claude", mistral: "Mistral" };
+
+  async function loadHealth() {
+    try {
+      const h = await (await fetch("/api/health")).json();
+      const parts = [];
+      parts.push(`Claude (${h.claude_model}): ${h.anthropic_key_set ? "Schlüssel vorhanden" : '<span class="bad">ANTHROPIC_API_KEY fehlt</span>'}`);
+      parts.push(`Mistral (${h.mistral_model}): ${h.mistral_key_set ? "Schlüssel vorhanden" : '<span class="bad">MISTRAL_API_KEY fehlt</span>'}`);
+      $("keys").innerHTML = parts.map((p) => `<span>${p}</span>`).join("");
+    } catch (_) {
+      $("keys").textContent = "Server nicht erreichbar.";
+    }
+  }
+
+  function renderSteps(steps) {
+    const box = $("steps");
+    box.textContent = "";
+    steps.filter((s) => s.kind !== "final").forEach((s) => {
+      const d = document.createElement("details");
+      const sum = document.createElement("summary");
+      let title = `Runde ${s.round} · ${NAME[s.author]} · ${LABEL[s.kind] || s.kind}`;
+      if (s.kind === "review" && s.target) title += ` → Antwort von ${NAME[s.target]}`;
+      sum.textContent = title;
+      if (s.kind === "review") {
+        const ok = /^\s*STATUS:\s*OK/i.test(s.content);
+        const tag = document.createElement("span");
+        tag.className = "tag " + (ok ? "ok" : "warn");
+        tag.textContent = ok ? "OK" : "Mängel";
+        sum.appendChild(tag);
+      }
+      const body = document.createElement("pre");
+      body.className = "step-body";
+      body.textContent = s.content;
+      d.appendChild(sum);
+      d.appendChild(body);
+      box.appendChild(d);
+    });
+  }
+
+  async function run() {
+    const task = $("task").value.trim();
+    const status = $("status");
+    status.className = "status";
+    if (!task) { status.classList.add("err"); status.textContent = "Bitte eine Aufgabe eingeben."; return; }
+
+    const btn = $("run");
+    btn.disabled = true;
+    status.textContent = "Claude und Mistral arbeiten … das dauert je nach Runden einige Minuten.";
+    try {
+      const res = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task, rounds: Number($("rounds").value) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+      $("final").textContent = data.final;
+      renderSteps(data.steps);
+      $("result").hidden = false;
+      status.textContent = data.converged
+        ? `Fertig. Beide Prüfungen ohne Mängel (${data.rounds_run} Runde(n)).`
+        : `Fertig. Nach ${data.rounds_run} Runde(n) blieben Punkte offen, sie sind in der Endantwort eingearbeitet.`;
+    } catch (err) {
+      status.classList.add("err");
+      status.textContent = "Fehler: " + err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  $("run").addEventListener("click", run);
+  $("task").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) run(); });
+  loadHealth();
+})();
+</script>
+</body>
+</html>
