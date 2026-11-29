@@ -51,8 +51,10 @@ class ConferenceClient(
     }
 
     /**
-     * Misst den Uhren-Versatz zum Master (NTP-artig, [rounds] Messungen, beste gewinnt) und meldet
-     * ihn dem Master per [Msg.Sync]. Auf dem LAN genügen wenige ms Genauigkeit.
+     * Misst die Laufzeit zum Master (NTP-artig, [rounds] Messungen, beste gewinnt) und meldet die
+     * halbe Round-Trip-Zeit als Startverzögerung per [Msg.Sync]. Der Client zählt seine Audio-Zeitstempel
+     * ab dem eigenen Aufnahmestart (nach Eingang von START) – deshalb ist der nötige Versatz die
+     * START-Latenz ≈ delay/2, NICHT der Uhrenversatz (der fällt heraus).
      */
     fun syncClock(rounds: Int = 3) {
         val samples = (1..rounds).map {
@@ -62,7 +64,7 @@ class ConferenceClient(
             val t3 = System.currentTimeMillis()
             Sync.sample(t0, pong.t1, pong.t1, t3)
         }
-        offsetMs = ClockSync.best(samples)?.offsetMs ?: 0.0
+        offsetMs = (ClockSync.best(samples)?.delayMs ?: 0.0) / 2.0
         synchronized(writeLock) { FrameCodec.writeControl(out!!, Msg.Sync(offsetMs)) }
     }
 

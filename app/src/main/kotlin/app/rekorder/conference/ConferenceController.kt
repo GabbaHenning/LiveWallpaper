@@ -75,11 +75,19 @@ object ConferenceController {
         val room = "Raum ${(1000..9999).random()}"
         val code = (100000..999999).random().toString()
         val dir = File(ctx.cacheDir, "conference_${System.currentTimeMillis()}").apply { mkdirs() }
-        val s = ConferenceServer(room, code, SAMPLE_RATE, dir) { ev ->
-            AppLog.log("CONF", ev)
-            _message.value = ev
-            server?.let { sv -> scope.launch { _participants.value = sv.participants().map { it.second } } }
-        }
+        val s = ConferenceServer(
+            room = room,
+            code = code,
+            sampleRate = SAMPLE_RATE,
+            spoolDir = dir,
+            onEvent = { ev ->
+                AppLog.log("CONF", ev)
+                _message.value = ev
+                server?.let { sv -> scope.launch { _participants.value = sv.participants().map { it.second } } }
+            },
+            onMaxDuration = { scope.launch { stopRecording() } }, // Watchdog: Master-Aufnahme mitstoppen
+            onGapClamped = { ms -> AppLog.log("CONF", "Zeitsprung ${ms} ms gekürzt (Loglücke)") },
+        )
         val info = s.start()
         server = s
         spoolDir = dir

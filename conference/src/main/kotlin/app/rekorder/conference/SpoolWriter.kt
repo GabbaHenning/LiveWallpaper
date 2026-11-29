@@ -12,7 +12,11 @@ import java.nio.ByteOrder
  * zu spät/doppelte Frames abgeschnitten. Riesige Zeitsprung-Lücken werden begrenzt (sonst ~68 GB Nullen).
  * Alle Zugriffe sind synchronisiert (Server-Handler und stopAll können parallel schreiben/schließen).
  */
-class SpoolWriter(val file: File, private val sampleRate: Int) : Closeable {
+class SpoolWriter(
+    val file: File,
+    private val sampleRate: Int,
+    private val onGapClamped: ((skippedMs: Long) -> Unit)? = null,
+) : Closeable {
     private val raf = RandomAccessFile(file, "rw")
     private val lock = Any()
     private var written = 0L
@@ -31,9 +35,12 @@ class SpoolWriter(val file: File, private val sampleRate: Int) : Closeable {
             start = written
             data = pcm.copyOfRange(skip, pcm.size)
         }
-        val maxGap = MAX_GAP_MS * sampleRate / 1000
-        if (start - written > maxGap) {
-            start = written // unplausibler Zeitsprung: Lücke nicht mit Nullen füllen
+        val gapMs = (start - written) * 1000 / sampleRate
+        if (gapMs > MAX_GAP_MS) {
+            // Lücke wird mit Stille aufgefüllt, bis MAX_GAP_MS; erst darüber wird gekürzt
+            // (sonst entsteht bei einem riesigen Zeitsprung eine Datei mit zig GB Nullen).
+            onGapClamped?.invoke(gapMs)
+            start = written + MAX_GAP_MS * sampleRate / 1000
         }
         if (start > written) writeZeros((start - written).toInt())
         raf.seek(written * 2)
@@ -60,7 +67,7 @@ class SpoolWriter(val file: File, private val sampleRate: Int) : Closeable {
     override fun close() = synchronized(lock) { raf.close() }
 
     companion object {
-        /** Maximale Lücke in ms, die mit Stille aufgefüllt wird. */
-        const val MAX_GAP_MS = 10_000L
+        /** Lücken bis zu dieser Dauer (ms) werden mit Stille aufgefüllt; darüber wird gekürzt + geloggt. */
+        const val MAX_GAP_MS = 60_000L
     }
 }

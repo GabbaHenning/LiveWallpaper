@@ -16,11 +16,13 @@ import kotlin.math.roundToInt
  * Master-Seite des Konferenzmodus: TLS-Server im LAN, nimmt Teilnehmer auf, spoolt deren Audio
  * in Dateien (siehe [SpoolWriter]) und mischt beim Stopp blockweise zu einer WAV (siehe [BlockMixer]).
  *
- * Zeitstempel: Clients senden ms relativ zum eigenen Aufnahmestart; der Server rechnet beim
- * Spoolen in die Master-Zeit um (ts + Sync-Offset aus [Msg.Sync]). Beim Mix haben daher alle
- * Spuren Offset 0.
+ * Zeitstempel: Clients senden ms relativ zum eigenen Aufnahmestart (nach START); der Server rechnet
+ * beim Spoolen in die Master-Zeit um (ts + Startverzögerung ≈ RTT/2 aus [Msg.Sync]). Der reine
+ * Uhrenversatz (ClockSync offset) darf NICHT addiert werden – der fällt heraus. Beim Mix haben
+ * daher alle Spuren Offset 0.
  *
- * Maximale Dauer: [MAX_DURATION_MS] (2 h) ab Aufnahmestart – danach stoppt ein Watchdog automatisch.
+ * Maximale Dauer: [MAX_DURATION_MS] (2 h) ab Aufnahmestart – danach ruft der Watchdog [onMaxDuration]
+ * auf (der Controller stoppt dann die Aufnahme inkl. eigener Master-Spur via [stopAll]).
  * Eine Aufnahme pro Raum: [stopAll] ist idempotent und liefert bei erneutem Aufruf dasselbe Ergebnis.
  */
 class ConferenceServer(
@@ -30,6 +32,8 @@ class ConferenceServer(
     val spoolDir: File,
     val maxDurationMs: Long = MAX_DURATION_MS,
     val onEvent: (String) -> Unit = {},
+    val onMaxDuration: (() -> Unit)? = null,
+    val onGapClamped: ((skippedMs: Long) -> Unit)? = null,
 ) {
     companion object {
         const val MAX_DURATION_MS = 2L * 3600 * 1000
@@ -59,7 +63,7 @@ class ConferenceServer(
 
     inner class Session(val id: Int, val name: String, val socket: SSLSocket, val out: OutputStream) {
         val writeLock = Any() // alle Schreibzugriffe auf diesen Socket laufen darüber
-        val spool = SpoolWriter(File(spoolDir, "track_$id.pcm"), sampleRate)
+        val spool = SpoolWriter(File(spoolDir, "track_$id.pcm"), sampleRate, onGapClamped)
         @Volatile
         var offsetMs = 0.0
     }
@@ -105,13 +109,13 @@ class ConferenceServer(
         }
     }
 
-    /** Stoppt die Aufnahme nach [maxDurationMs] automatisch (läuft nicht in einem Handler-Thread). */
+    /** Meldet nach [maxDurationMs] ab Aufnahmestart [onMaxDuration] (läuft nicht in einem Handler-Thread). */
     private fun watchdogLoop() {
         while (running) {
             val started = recordingStartedAtMs
             if (started > 0 && System.currentTimeMillis() - started > maxDurationMs) {
                 onEvent("Maximale Dauer erreicht – stoppe automatisch")
-                stopAll()
+                runCatching { onMaxDuration?.invoke() }
                 break
             }
             Thread.sleep(1000)
@@ -185,8 +189,10 @@ class ConferenceServer(
 
     /**
      * Stoppt alle Verbindungen und mischt die gespoolten Spuren zu einer WAV-Datei.
-     * Idempotent: erneuter Aufruf liefert dasselbe Ergebnis. [extraTracks] = eigene Master-Spur (Offset 0).
+     * Idempotent und gegen gleichzeitige Aufrufe (Watchdog vs. Stopp-Taste) gesichert:
+     * erneuter/paralleler Aufruf liefert dasselbe Ergebnis. [extraTracks] = eigene Master-Spur (Offset 0).
      */
+    @Synchronized
     fun stopAll(extraTracks: List<BlockMixer.TrackFile> = emptyList()): File? {
         if (!running && lastMix != null) return lastMix
         sessions.values.forEach { s ->
