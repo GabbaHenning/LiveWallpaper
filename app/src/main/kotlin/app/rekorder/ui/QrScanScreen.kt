@@ -92,7 +92,6 @@ fun QrScanScreen(onBack: () -> Unit, onScanned: (String) -> Unit) {
         }
         future.addListener(listener, ContextCompat.getMainExecutor(context))
         onDispose {
-            future.removeListener(listener)
             runCatching { future.get().unbindAll() }
             executor.shutdown()
         }

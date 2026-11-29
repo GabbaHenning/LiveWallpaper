@@ -2,6 +2,7 @@ package app.rekorder.conference
 
 import androidx.camera.core.ImageProxy
 import com.google.zxing.BinaryBitmap
+import com.google.zxing.LuminanceSource
 import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
@@ -15,7 +16,7 @@ object QrDecoder {
         val buffer = image.planes[0].buffer
         val data = ByteArray(buffer.remaining())
         buffer.get(data)
-        var source = PlanarYUVLuminanceSource(
+        var source: LuminanceSource = PlanarYUVLuminanceSource(
             data, image.width, image.height,
             0, 0, image.width, image.height, false,
         )
