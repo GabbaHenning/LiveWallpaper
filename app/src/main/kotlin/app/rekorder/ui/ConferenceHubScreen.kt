@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
 /** Konferenz-Hub: Raum erstellen (Master) oder per Beitritts-Link beitreten (QR-Scan folgt in Phase 3b). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConferenceHubScreen(onBack: () -> Unit, onEnterRoom: () -> Unit) {
+fun ConferenceHubScreen(onBack: () -> Unit, onEnterRoom: () -> Unit, onScanQr: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val message by ConferenceController.message.collectAsState()
@@ -64,10 +64,16 @@ fun ConferenceHubScreen(onBack: () -> Unit, onEnterRoom: () -> Unit) {
             ) {
                 Text("Raum erstellen (Master)")
             }
+            OutlinedButton(
+                onClick = onScanQr,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("QR-Code scannen (Kamera)")
+            }
             OutlinedTextField(
                 value = uri,
                 onValueChange = { uri = it },
-                label = { Text("Beitritts-Link (aus QR-Code)") },
+                label = { Text("Beitritts-Link (manuell)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

@@ -59,6 +59,11 @@ object ConferenceController {
         appContext = context.applicationContext
     }
 
+    /** Zeigt eine Nachricht im Konferenz-Hub an (z. B. Beitrittsfehler nach QR-Scan). */
+    fun notify(msg: String) {
+        _message.value = msg
+    }
+
     fun createRoom() {
         val ctx = appContext ?: return
         val room = "Raum ${(1000..9999).random()}"

@@ -62,8 +62,15 @@ dependencies {
     implementation(project(":dsp"))
     implementation(project(":conference"))
 
-    // QR-Code-Anzeige für den Konferenz-Beitritt (Scan via Kamera folgt in Phase 3b)
+    // QR-Code: Anzeige + Scan (Kamera) für den Konferenz-Beitritt
     implementation("com.google.zxing:core:3.5.3")
+
+    // Kamera nur für den QR-Scan (ConferenceHub → QrScanScreen)
+    implementation(platform("androidx.camera:camera-bom:2024.12.01"))
+    implementation("androidx.camera:camera-core")
+    implementation("androidx.camera:camera-camera2")
+    implementation("androidx.camera:camera-lifecycle")
+    implementation("androidx.camera:camera-view")
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")

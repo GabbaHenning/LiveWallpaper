@@ -75,7 +75,7 @@ sendet ohne Konferenzmodus nichts (im Manifest dokumentieren, im README ehrlich 
 
 1. Protokoll + Transport nur lokal (Loopback), Unit-Tests grün. **Erledigt** (Modul `:conference`: FrameCodec/Protocol/Json/Sync + Tls/RoomInfo/SpoolWriter/BlockMixer/ConferenceServer/ConferenceClient).
 2. Master-Server + Teilnehmer-Client im LAN **mit TLS-Pinning**, Audio-Spooling auf Datei, Block-Mixing, max. 2 h. **Erledigt** (gleicher Stand, Loopback-Tests inkl. falscher Code/falscher Fingerabdruck).
-3. QR-Join (Anzeige + Scan) + UI (Hub/Room-Screens), Einbindung in `app` inkl. `INTERNET`-Permission und README-Claim-Anpassung. **In Arbeit (PR #2): Hub/Room-Screens, QR-Anzeige (ZXing), Controller, Master-Self-Recording, INTERNET-Permission + README-Claim angepasst. Offen: QR-Scan per Kamera (Phase 3b), Zwei-Geräte-Test im echten WLAN.**
+3. QR-Join (Anzeige + Scan) + UI (Hub/Room-Screens), Einbindung in `app` inkl. `INTERNET`-Permission und README-Claim-Anpassung. **In Arbeit (PR #2): Hub/Room-Screens, QR-Anzeige (ZXing), Controller, Master-Self-Recording, INTERNET-Permission + README-Claim angepasst. QR-Scan per Kamera erledigt (Phase 3b, PR #2: CameraX + ZXing, CAMERA-Runtime-Permission). Offen: Zwei-Geräte-Test im echten WLAN.**
 4. Zwei-Geräte-Test im echten WLAN, ClockSync-Feinschliff, Jitter-Statistik in der UI.
 5. README/PROJEKTWISSEN aktualisieren, Privacy-Claim präzisieren.
 

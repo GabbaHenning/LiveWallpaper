@@ -23,6 +23,23 @@ fun RekorderNavHost() {
             ConferenceHubScreen(
                 onBack = { nav.popBackStack() },
                 onEnterRoom = { nav.navigate("conference/room") },
+                onScanQr = { nav.navigate("conference/scan") },
+            )
+        }
+        composable("conference/scan") {
+            QrScanScreen(
+                onBack = { nav.popBackStack() },
+                onScanned = { text ->
+                    nav.popBackStack()
+                    try {
+                        app.rekorder.conference.ConferenceController.join(text)
+                        nav.navigate("conference/room")
+                    } catch (e: Exception) {
+                        app.rekorder.conference.ConferenceController.notify(
+                            "Beitritt fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}"
+                        )
+                    }
+                },
             )
         }
         composable("conference/room") {

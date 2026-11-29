@@ -88,7 +88,7 @@ Bereits im Code und wird verwendet (nicht neu geschrieben):
 - `ConferenceMix.mix`: richtet Spuren mit Startversatz aus und addiert sie. Überlappungen werden durch die Wurzel der Anzahl gleichzeitiger Spuren geteilt. (genutzt von `conference/Sync.kt`)
 - `ClockSync`: Zeitabgleich nach dem NTP-Prinzip, wählt die Messung mit der kürzesten Laufzeit. (genutzt von `conference/Sync.kt`)
 
-Phase 3 in Arbeit (PR #2): App-Einbindung – Hub/Room-Screens, QR-Anzeige (ZXing `core`), `ConferenceController`, Master-Self-Recording, `INTERNET` + README-Claim; App hängt von `:conference` ab. Offen danach: QR-Scan per Kamera (3b), Zwei-Geräte-Test im echten WLAN, mDNS (v2). Hinweis: App-Build in der Assistenten-Umgebung nicht testbar (kein JDK) – bitte `./gradlew :app:assembleDebug` laufen lassen.
+Phase 3 erledigt (PR #2): Hub/Room-Screens, QR-Anzeige + QR-Scan (CameraX/ZXing, `CAMERA`-Runtime-Permission nur fürs Scannen), `ConferenceController`, Master-Self-Recording, `INTERNET` + README-Claim, In-App-Selbsttest (auf Gerät „OK"). App hängt von `:conference` ab. Offen: Zwei-Geräte-Test im echten WLAN, mDNS (v2).
 
 Permission-Entscheidung (getroffen, PR #2): WLAN+TLS mit `INTERNET`, Netzwerk-Code gekapselt im Modul `conference/`; README-Claim angepasst ("INTERNET nur für den Konferenzmodus, lokales WLAN, TLS mit Pinning; ohne Konferenzmodus sendet die App nichts").
 
