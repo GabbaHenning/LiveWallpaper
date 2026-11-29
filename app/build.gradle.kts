@@ -49,6 +49,9 @@ android {
             // BouncyCastle-JARs (bcpkix/bcutil/bcprov) sind Multi-Release-JARs; die OSGi-Manifeste
             // unter META-INF/versions/9 kollidieren sonst beim mergeDebugJavaResource.
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            excludes += "META-INF/versions/11/OSGI-INF/MANIFEST.MF"
+            // Alle BouncyCastle-JARs liefern dieselbe LICENSE.md; sonst scheitert mergeDebugJavaResource.
+            excludes += "META-INF/LICENSE.md"
         }
     }
 
