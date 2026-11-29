@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Rekorder"
-include(":dsp", ":app")
+include(":dsp", ":app", ":conference")

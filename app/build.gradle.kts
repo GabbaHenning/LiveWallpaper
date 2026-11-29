@@ -44,6 +44,17 @@ android {
         compose = true
     }
 
+    packaging {
+        resources {
+            // BouncyCastle-JARs (bcpkix/bcutil/bcprov) sind Multi-Release-JARs; die OSGi-Manifeste
+            // unter META-INF/versions/9 kollidieren sonst beim mergeDebugJavaResource.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            excludes += "META-INF/versions/11/OSGI-INF/MANIFEST.MF"
+            // Alle BouncyCastle-JARs liefern dieselbe LICENSE.md; sonst scheitert mergeDebugJavaResource.
+            excludes += "META-INF/LICENSE.md"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -52,6 +63,16 @@ android {
 
 dependencies {
     implementation(project(":dsp"))
+    implementation(project(":conference"))
+
+    // QR-Code: Anzeige + Scan (Kamera) für den Konferenz-Beitritt
+    implementation("com.google.zxing:core:3.5.3")
+
+    // Kamera nur für den QR-Scan (ConferenceHub → QrScanScreen); Versionen direkt gepinnt (camera-bom ist lückenhaft)
+    implementation("androidx.camera:camera-core:1.4.1")
+    implementation("androidx.camera:camera-camera2:1.4.1")
+    implementation("androidx.camera:camera-lifecycle:1.4.1")
+    implementation("androidx.camera:camera-view:1.4.1")
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")

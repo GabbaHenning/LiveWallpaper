@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
         AppLog.installCrashHandler()
         AppLog.sessionStart()
         SettingsStore.init(this)
+        app.rekorder.conference.ConferenceController.init(this)
         enableEdgeToEdge()
         setContent { RekorderTheme { Surface(Modifier.fillMaxSize()) { RekorderNavHost() } } }
     }
