@@ -32,6 +32,7 @@ class ConferenceServer(
     private val cert = Tls.generateRoomCert()
     private var sslServer: SSLServerSocket? = null
     private val sessions = ConcurrentHashMap<Int, Session>()
+    private val handlers = java.util.concurrent.CopyOnWriteArrayList<Thread>()
     private var acceptThread: Thread? = null
     private var nextId = 1
     private val idLock = Any()
@@ -79,7 +80,7 @@ class ConferenceServer(
         while (running) {
             try {
                 val s = ss.accept() as SSLSocket
-                thread(name = "conf-client") { handle(s) }
+                thread(name = "conf-client") { handle(s) }.also { handlers.add(it) }
             } catch (e: Exception) {
                 if (running) onEvent("accept-Fehler: ${e.message}")
             }
@@ -136,11 +137,14 @@ class ConferenceServer(
      * Liefert die Datei oder null, wenn keine Spuren vorhanden sind.
      */
     fun stopAll(): File? {
-        running = false
         sessions.values.forEach { s ->
             runCatching { FrameCodec.writeControl(s.out, Msg.Stop(System.currentTimeMillis())) }
-            runCatching { s.socket.close() }
         }
+        // Erst Handler joinen, damit bereits gesendete Audio-Frames noch gelesen und gespoolt werden
+        // (sofortiges Schließen der Sockets würde ungelesene Daten per RST verwerfen).
+        handlers.forEach { it.join(2000) }
+        running = false
+        sessions.values.forEach { s -> runCatching { s.socket.close() } }
         runCatching { sslServer?.close() }
         acceptThread?.join(2000)
 

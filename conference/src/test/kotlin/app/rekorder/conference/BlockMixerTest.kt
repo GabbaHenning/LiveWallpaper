@@ -5,6 +5,7 @@ import app.rekorder.dsp.Wav
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -16,7 +17,7 @@ class BlockMixerTest {
         val sr = 16000
         val a = ShortArray(1000) { (it * 13 % 30000 - 15000).toShort() }
         val b = ShortArray(800) { (it * 7 % 20000 - 10000).toShort() }
-        val dir = createTempDir()
+        val dir = createTempDirectory("conf").toFile()
         val fa = File(dir, "a.pcm").apply { writeShorts(a) }
         val fb = File(dir, "b.pcm").apply { writeShorts(b) }
 
@@ -38,7 +39,7 @@ class BlockMixerTest {
     @Test
     fun gapBeforeOffsetStaysSilent() {
         val sr = 16000
-        val dir = createTempDir()
+        val dir = createTempDirectory("conf").toFile()
         val fa = File(dir, "a.pcm").apply { writeShorts(shortArrayOf(1000, 1000, 1000)) }
         val out = File(dir, "mix.wav")
         BlockMixer.mixToWav(listOf(BlockMixer.TrackFile(fa, 10)), sr, out)

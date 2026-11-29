@@ -3,6 +3,7 @@ package app.rekorder.conference
 import app.rekorder.dsp.Wav
 import java.io.File
 import javax.net.ssl.SSLHandshakeException
+import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -13,7 +14,7 @@ class ServerClientTest {
 
     @Test
     fun fullSessionOverLoopbackTls() {
-        val dir = createTempDir()
+        val dir = createTempDirectory("conf").toFile()
         try {
             val server = ConferenceServer(room = "raum", code = "geheim", spoolDir = dir)
             val info = server.start()
@@ -44,7 +45,7 @@ class ServerClientTest {
 
     @Test
     fun wrongCodeIsRejected() {
-        val dir = createTempDir()
+        val dir = createTempDirectory("conf").toFile()
         try {
             val server = ConferenceServer(room = "raum", code = "geheim", spoolDir = dir)
             val info = server.start()
@@ -58,7 +59,7 @@ class ServerClientTest {
 
     @Test
     fun wrongFingerprintFailsTlsHandshake() {
-        val dir = createTempDir()
+        val dir = createTempDirectory("conf").toFile()
         try {
             val server = ConferenceServer(room = "raum", code = "geheim", spoolDir = dir)
             val info = server.start()

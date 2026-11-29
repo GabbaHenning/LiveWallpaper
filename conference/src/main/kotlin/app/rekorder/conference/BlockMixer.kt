@@ -33,16 +33,19 @@ object BlockMixer {
                     val acc = DoubleArray(n)
                     val count = IntArray(n)
                     tracks.forEachIndexed { i, t ->
-                        val start = pos - t.offsetSamples
-                        if (start < 0 || start >= t.samples) return@forEachIndexed
-                        val avail = min(n.toLong(), t.samples - start).toInt()
+                        // Überlappung von Block [pos, pos+n) mit Spur [offset, offset+samples)
+                        val from = maxOf(pos, t.offsetSamples.toLong())
+                        val to = minOf(pos + n, t.offsetSamples.toLong() + t.samples)
+                        if (from >= to) return@forEachIndexed
+                        val len = (to - from).toInt()
                         val raf = rafs[i]
-                        raf.seek(start * 2)
-                        raf.readFully(buf, 0, avail * 2)
-                        val bb = ByteBuffer.wrap(buf, 0, avail * 2).order(ByteOrder.LITTLE_ENDIAN)
-                        for (k in 0 until avail) {
-                            acc[k] += bb.short.toDouble()
-                            count[k]++
+                        raf.seek((from - t.offsetSamples) * 2)
+                        raf.readFully(buf, 0, len * 2)
+                        val bb = ByteBuffer.wrap(buf, 0, len * 2).order(ByteOrder.LITTLE_ENDIAN)
+                        val base = (from - pos).toInt()
+                        for (k in 0 until len) {
+                            acc[base + k] += bb.short.toDouble()
+                            count[base + k]++
                         }
                     }
                     val out = ShortArray(n) { k ->
