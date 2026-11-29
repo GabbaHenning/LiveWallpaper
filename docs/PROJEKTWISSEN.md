@@ -59,7 +59,7 @@ Was nachweislich lief (laut Rückmeldung des Entwicklers):
 Was noch nicht durch einen Build bestätigt ist:
 - Fehlerprotokoll (`AppLog.kt`), Umbenennen, neues Startseiten-Layout, Speichern in der Editor-Leiste. Die Änderungen wurden nur per Skript auf fehlende Imports geprüft. Bitte baue neu, bevor du sie als fertig betrachtest.
 - `./gradlew :conference:test` (PR #2, Phasen 1+2 inkl. Bugfix `f7d8e51`: BlockMixer-Überlappung, Server-Drain in stopAll) und `./gradlew :app:assembleDebug` liefen nach `git pull` grün in Android Studio (bestätigt durch Entwickler): 25/25 Tests grün (JsonTest, ProtocolTest, FrameCodecTest, SyncTest, TlsTest, RoomInfoTest, BlockMixerTest, ServerClientTest).
-- In-App-Selbsttest Konferenzmodus (Loopback 127.0.0.1, echtes TLS via Android-Runtime, Pinning-Negativtest, Streaming, Mix): auf dem Gerät „OK" (bestätigt durch Entwickler, Commit `900b790`). Zwei-Geräte-Test im WLAN steht noch aus.
+- In-App-Selbsttest Konferenzmodus (Loopback 127.0.0.1, echtes TLS via Android-Runtime, Pinning-Negativtest, Streaming, Mix): auf dem Gerät „OK" (bestätigt durch Entwickler, Commit `900b790`; nach Review-Fix `9ff7695` erneut grün bestätigt). Zwei-Geräte-Test im WLAN steht noch aus.
 
 Hinweis zur Entwicklungsumgebung: In der Arbeitsumgebung des Assistenten scheitern Gradle-Downloads am Proxy (zufällige 404-Fehler). Deshalb wird in Android Studio gebaut, nicht dort.
 
