@@ -1,5 +1,6 @@
 package app.rekorder.conference
 
+import app.rekorder.dsp.ClockSync
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -25,5 +26,22 @@ class SyncTest {
         val t = Sync.track(ShortArray(100) { 1 }, 10.0, 16000)
         assertEquals(160, t.offsetSamples)
         assertEquals(100, t.samples.size)
+    }
+
+    /** Regression: Der Uhrenversatz (hier 500 ms) darf NICHT in die Startverzögerung eingehen. */
+    @Test
+    fun startLatencyIsHalfRttNotClockOffset() {
+        val samples = listOf(
+            ClockSync.Sample(offsetMs = 500.0, delayMs = 40.0),
+            ClockSync.Sample(offsetMs = 510.0, delayMs = 22.0),
+            ClockSync.Sample(offsetMs = 495.0, delayMs = 30.0),
+        )
+        assertEquals(11.0, Sync.startLatencyMs(samples))
+    }
+
+    @Test
+    fun startLatencyIsNeverNegative() {
+        assertEquals(0.0, Sync.startLatencyMs(listOf(ClockSync.Sample(0.0, -4.0))))
+        assertEquals(0.0, Sync.startLatencyMs(emptyList()))
     }
 }

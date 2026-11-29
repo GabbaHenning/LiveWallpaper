@@ -64,7 +64,7 @@ class ConferenceClient(
             val t3 = System.currentTimeMillis()
             Sync.sample(t0, pong.t1, pong.t1, t3)
         }
-        offsetMs = (ClockSync.best(samples)?.delayMs ?: 0.0) / 2.0
+        offsetMs = Sync.startLatencyMs(samples)
         synchronized(writeLock) { FrameCodec.writeControl(out!!, Msg.Sync(offsetMs)) }
     }
 
