@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import app.rekorder.AppLog
 import app.rekorder.MainActivity
 import app.rekorder.RecStatus
 import app.rekorder.RecordingState
