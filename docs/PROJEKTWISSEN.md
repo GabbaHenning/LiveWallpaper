@@ -13,6 +13,7 @@ Geplant, noch nicht gebaut: Konferenzmodus (siehe unten).
 
 - Repo: `GabbaHenning/LiveWallpaper`
 - Entwicklungsbranch: `ccr-20b837bd-xsvbci`
+- Arbeitsbranch für Optimierungen: `optimize/rekorder-ccr` (PR #2)
 - Sprache der Oberfläche: Deutsch (Texte im Code fest eingetragen, `strings.xml` enthält nur `app_name`)
 
 ## Architektur
@@ -21,6 +22,7 @@ Geplant, noch nicht gebaut: Konferenzmodus (siehe unten).
 |---|---|
 | `dsp/` | Reines Kotlin ohne Android: WAV lesen/schreiben (`Wav.kt`), FFT (`Fft.kt`), Bearbeitung (`AudioEdit.kt`), Rauschunterdrückung per spektraler Subtraktion (`Denoiser.kt`), Konferenz-Mischung und Zeitabgleich (`ConferenceMix.kt`). Hat Unit-Tests. |
 | `app/` | Android-App mit Jetpack Compose |
+| `conference/` | Reines Kotlin/JVM, Phase 1 Konferenzmodus (PR #2): Frame-Protokoll (`FrameCodec`), Steuer-Nachrichten (`Protocol`/`Msg`), minimaler JSON-Codec (`Json`), Sync-Helfer (`Sync.kt`, nutzt `dsp` `ClockSync`/`ConferenceMix`). Unit-Tests vorhanden, noch nicht lokal gelaufen (siehe Stand). |
 
 Wichtige Dateien in `app/src/main/kotlin/app/rekorder/`:
 - `MainActivity.kt`: Start, Theme, Fehlerprotokoll-Initialisierung
@@ -44,6 +46,8 @@ Wichtige Dateien in `app/src/main/kotlin/app/rekorder/`:
 - **Fehlerprotokoll (`AppLog`):** Schreibt Ereignisse und Java-Fehler in eine Datei; in den Einstellungen kann sie geteilt werden. Native Abstürze lassen sich damit nicht abfangen.
 - **Einzelne Undo-Stufe:** Die Arbeitskopie wird vor jeder Änderung gesichert.
 - **Speichern nur explizit:** Änderungen liegen zuerst in `filesDir/work`, erst „Speichern“ überschreibt die Aufnahme.
+- **Lizenz: MIT** (Datei `LICENSE`, PR #2).
+- **FLASHLIGHT-Berechtigung deklariert** (PR #2): ohne deklarierte `android.permission.FLASHLIGHT` kann `setTorchMode` auf manchen Geräten eine `SecurityException` werfen. Normale Install-time-Berechtigung, keine Runtime-Abfrage nötig.
 
 ## Stand und Tests
 
@@ -54,6 +58,7 @@ Was nachweislich lief (laut Rückmeldung des Entwicklers):
 
 Was noch nicht durch einen Build bestätigt ist:
 - Fehlerprotokoll (`AppLog.kt`), Umbenennen, neues Startseiten-Layout, Speichern in der Editor-Leiste. Die Änderungen wurden nur per Skript auf fehlende Imports geprüft. Bitte baue neu, bevor du sie als fertig betrachtest.
+- `conference/`-Modul (Phase 1 Konferenzmodus, PR #2): Unit-Tests sind geschrieben, aber in der Assistenten-Umgebung nicht ausführbar (kein JDK, Proxy blockt Gradle-Downloads). Bitte `./gradlew :conference:test` in Android Studio laufen lassen.
 
 Hinweis zur Entwicklungsumgebung: In der Arbeitsumgebung des Assistenten scheitern Gradle-Downloads am Proxy (zufällige 404-Fehler). Deshalb wird in Android Studio gebaut, nicht dort.
 
@@ -74,17 +79,24 @@ Festgelegt:
 - Verschlüsselung über TLS.
 - Beitritt über QR-Code mit Raumname, Zugangscode und Zertifikats-Fingerabdruck.
 
-Bereits im Code (nur als Bausteine, nicht verdrahtet):
-- `ConferenceMix.mix`: richtet Spuren mit Startversatz aus und addiert sie. Überlappungen werden durch die Wurzel der Anzahl gleichzeitiger Spuren geteilt.
-- `ClockSync`: Zeitabgleich nach dem NTP-Prinzip, wählt die Messung mit der kürzesten Laufzeit.
+Design: `docs/KONFERENZMODUS.md` (PR #2).
 
-Offen: Netzwerk-Erkennung (mDNS), Verbindungsaufbau, Live-Streaming, Oberfläche für Master und Teilnehmer.
+Phase 1 gebaut (PR #2, Modul `conference/`): Frame-Protokoll (`FrameCodec`), Steuer-Nachrichten (`Protocol`/`Msg`), JSON-Codec (`Json`), Sync-Helfer (`Sync.kt`). Noch nicht lokal getestet (kein JDK in der Assistenten-Umgebung).
+
+Bereits im Code und wird verwendet (nicht neu geschrieben):
+- `ConferenceMix.mix`: richtet Spuren mit Startversatz aus und addiert sie. Überlappungen werden durch die Wurzel der Anzahl gleichzeitiger Spuren geteilt. (genutzt von `conference/Sync.kt`)
+- `ClockSync`: Zeitabgleich nach dem NTP-Prinzip, wählt die Messung mit der kürzesten Laufzeit. (genutzt von `conference/Sync.kt`)
+
+Offen: TLS-Verbindungsaufbau (Master-Server/Teilnehmer-Client), QR-Join, Live-Streaming mit Jitter-Puffer, Oberfläche für Master und Teilnehmer, mDNS-Netzwerkerkennung (v2).
+
+Permission-Entscheidung: WLAN-Verbindungen brauchen `INTERNET`, das kollidiert mit „keine INTERNET-Berechtigung". Optionen und Empfehlung (WLAN+TLS, Netzwerk-Code gekapselt in `conference/`, README-Claim wird mit der Implementierung angepasst) stehen in `docs/KONFERENZMODUS.md`. Entscheidung des Entwicklers steht aus.
 
 ## Offene Entscheidungen
 
-- Lizenz: Noch keine Lizenzdatei. Vorschlag: MIT. Entscheidung steht aus.
+- Lizenz: erledigt – MIT (PR #2).
+- Entwicklungsbranch: angelegt – `optimize/rekorder-ccr` (PR #2).
+- INTERNET vs. lokales Netz für den Konferenzmodus: Optionen/Empfehlung in `docs/KONFERENZMODUS.md`; README-Claim-Anpassung folgt mit der Implementierung. Entscheidung steht aus.
 - Start-Verhalten des Dienstes (siehe Problem 5).
-- Ob ein eigener Entwicklungsbranch (z. B. `optimize/...`) angelegt werden soll.
 
 ## Hinweise zur Mitarbeit
 
