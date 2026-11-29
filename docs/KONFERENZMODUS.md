@@ -68,6 +68,7 @@ sendet ohne Konferenzmodus nichts (im Manifest dokumentieren, im README ehrlich 
 
 - Unit (JVM, ohne Android): Protokoll-Encode/Decode, Sequenz-/Puffer-Logik, ClockSync-Rundung – analog zu `dsp`-Tests mit Loopback-Sockets auf localhost.
 - Integration: zwei Emulatoren im selben AVD-Netz oder zwei Geräte im selben WLAN; Test: 3× 10 s Aufnahme → gemischte WAV hat erwartete Länge und enthält beide Spuren (ConferenceTest deckt das Mischen bereits ab).
+- **In-App-Selbsttest (ein Gerät, 127.0.0.1):** Button „Selbsttest" im Konferenz-Hub – Server+Client im selben Prozess mit echtem TLS (Android-Runtime), Pinning-Negativtest, 10 Audio-Frames, Mix-Prüfung. Deckt den kompletten Stack auf dem Gerät ab, ohne zweites Gerät.
 - Negativtests: falscher Zugangscode → reject; falscher Fingerabdruck → TLS/Pinning schlägt fehl; Teilnehmer mitten drin weg → Lücke = Stille, Datei trotzdem valide.
 
 ## Phasen
