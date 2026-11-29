@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Keine INTERNET-Berechtigung: die App sendet nichts und enthält keine Werbung. -->
+    <!-- INTERNET nur für den optionalen Konferenzmodus (lokales WLAN, TLS mit Fingerabdruck-Pinning). Ohne Konferenzmodus sendet die App nichts; keine Werbung, kein Tracking. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Für CameraManager.setTorchMode (Taschenlampe blinkt): normale Install-time-Berechtigung, keine Runtime-Abfrage nötig. Doku: FLASHLIGHT. -->
     <uses-permission android:name="android.permission.FLASHLIGHT" />

@@ -56,7 +56,12 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onRecord: () -> Unit, onSettings: () -> Unit, onEdit: (String) -> Unit) {
+fun HomeScreen(
+    onRecord: () -> Unit,
+    onSettings: () -> Unit,
+    onEdit: (String) -> Unit,
+    onConference: () -> Unit,
+) {
     val context = LocalContext.current
     val status by RecordingState.status.collectAsState()
     val elapsed by RecordingState.elapsedMs.collectAsState()
@@ -116,7 +121,10 @@ fun HomeScreen(onRecord: () -> Unit, onSettings: () -> Unit, onEdit: (String) ->
         topBar = {
             TopAppBar(
                 title = { Text("Rekorder") },
-                actions = { TextButton(onClick = onSettings) { Text("Einstellungen") } },
+                actions = {
+                    TextButton(onClick = onConference) { Text("Konferenz") }
+                    TextButton(onClick = onSettings) { Text("Einstellungen") }
+                },
             )
         },
     ) { pad ->

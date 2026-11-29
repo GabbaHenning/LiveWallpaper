@@ -16,6 +16,19 @@ fun RekorderNavHost() {
                 onRecord = { nav.navigate("record") },
                 onSettings = { nav.navigate("settings") },
                 onEdit = { name -> nav.navigate("edit/$name") },
+                onConference = { nav.navigate("conference") },
+            )
+        }
+        composable("conference") {
+            ConferenceHubScreen(
+                onBack = { nav.popBackStack() },
+                onEnterRoom = { nav.navigate("conference/room") },
+            )
+        }
+        composable("conference/room") {
+            ConferenceRoomScreen(
+                onBack = { nav.popBackStack() },
+                onOpenRecording = { name -> nav.navigate("edit/$name") { popUpTo("home") } },
             )
         }
         composable("record") {

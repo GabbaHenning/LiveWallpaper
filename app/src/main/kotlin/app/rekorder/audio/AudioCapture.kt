@@ -18,6 +18,7 @@ class AudioCapture(
     private val sampleRate: Int,
     private val onLevel: (Float) -> Unit,
     private val onElapsed: (Long) -> Unit,
+    private val onPcm: ((ShortArray, Int) -> Unit)? = null,
 ) {
     @Volatile
     var paused = false
@@ -72,6 +73,8 @@ class AudioCapture(
                     w.write(buf, 0, n)
                     total += n
                     onElapsed(total * 1000 / sampleRate)
+                    // Achtung: buf wird wiederverwendet – wer onPcm nutzt, muss kopieren.
+                    onPcm?.invoke(buf, n)
                 }
             }
         } catch (e: Throwable) {

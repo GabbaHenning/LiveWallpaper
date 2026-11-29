@@ -4,6 +4,7 @@ import app.rekorder.dsp.ClockSync
 import java.io.InputStream
 import java.io.OutputStream
 import javax.net.ssl.SSLSocket
+import kotlin.concurrent.thread
 
 /**
  * Teilnehmer-Seite des Konferenzmodus: verbindet sich per TLS (Fingerabdruck-Pinning), macht den
@@ -60,6 +61,23 @@ class ConferenceClient(
         }
         offsetMs = ClockSync.best(samples)?.offsetMs ?: 0.0
         FrameCodec.writeControl(out!!, Msg.Sync(offsetMs))
+    }
+
+    /**
+     * Hintergrund-Thread, der eingehende Control-Nachrichten (z. B. START/STOP vom Master) meldet.
+     * Muss nach [syncClock] gestartet werden, damit nicht zwei Threads vom selben Stream lesen.
+     */
+    fun listen(onControl: (Msg) -> Unit) {
+        thread(name = "conf-listen") {
+            try {
+                while (true) {
+                    val f = FrameCodec.read(inp!!)
+                    if (f is FrameCodec.Frame.Control) onControl(f.msg)
+                }
+            } catch (_: Exception) {
+                // Verbindung beendet.
+            }
+        }
     }
 
     fun sendAudio(seq: Int, timestampMs: Int, pcm: ShortArray) {

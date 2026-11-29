@@ -52,6 +52,10 @@ android {
 
 dependencies {
     implementation(project(":dsp"))
+    implementation(project(":conference"))
+
+    // QR-Code-Anzeige für den Konferenz-Beitritt (Scan via Kamera folgt in Phase 3b)
+    implementation("com.google.zxing:core:3.5.3")
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")

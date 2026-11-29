@@ -132,11 +132,23 @@ class ConferenceServer(
         }
     }
 
+    /** Aktuelle Teilnehmer als (id, Name), sortiert nach Beitrittsreihenfolge. */
+    fun participants(): List<Pair<Int, String>> =
+        sessions.values.sortedBy { it.id }.map { it.id to it.name }
+
+    /** Sendet START an alle verbundenen Teilnehmer. */
+    fun broadcastStart(t0: Long) {
+        sessions.values.forEach { s ->
+            runCatching { FrameCodec.writeControl(s.out, Msg.Start(t0)) }
+        }
+    }
+
     /**
      * Stoppt alle Verbindungen und mischt die gespoolten Spuren zu einer WAV-Datei.
+     * [extraTracks] sind zusätzliche Spuren (z. B. die eigene Aufnahme des Masters).
      * Liefert die Datei oder null, wenn keine Spuren vorhanden sind.
      */
-    fun stopAll(): File? {
+    fun stopAll(extraTracks: List<BlockMixer.TrackFile> = emptyList()): File? {
         sessions.values.forEach { s ->
             runCatching { FrameCodec.writeControl(s.out, Msg.Stop(System.currentTimeMillis())) }
         }
@@ -151,7 +163,7 @@ class ConferenceServer(
         val tracks = sessions.values.map { s ->
             s.spool.close()
             BlockMixer.TrackFile(s.spool.file, Sync.offsetSamples(s.offsetMs, sampleRate))
-        }.filter { it.samples > 0 }
+        }.filter { it.samples > 0 } + extraTracks.filter { it.samples > 0 }
         if (tracks.isEmpty()) return null
 
         val shift = -tracks.minOf { it.offsetSamples }.coerceAtMost(0)

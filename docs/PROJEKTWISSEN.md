@@ -87,15 +87,15 @@ Bereits im Code und wird verwendet (nicht neu geschrieben):
 - `ConferenceMix.mix`: richtet Spuren mit Startversatz aus und addiert sie. Überlappungen werden durch die Wurzel der Anzahl gleichzeitiger Spuren geteilt. (genutzt von `conference/Sync.kt`)
 - `ClockSync`: Zeitabgleich nach dem NTP-Prinzip, wählt die Messung mit der kürzesten Laufzeit. (genutzt von `conference/Sync.kt`)
 
-Offen (Phase 3): Einbindung in die App – QR-Anzeige/-Scan, UI (Hub/Room), Live-Streaming vom Mikrofon, `INTERNET`-Permission + README-Claim-Anpassung; dann Zwei-Geräte-Test im echten WLAN. mDNS-Netzwerkerkennung (v2).
+Phase 3 in Arbeit (PR #2): App-Einbindung – Hub/Room-Screens, QR-Anzeige (ZXing `core`), `ConferenceController`, Master-Self-Recording, `INTERNET` + README-Claim; App hängt von `:conference` ab. Offen danach: QR-Scan per Kamera (3b), Zwei-Geräte-Test im echten WLAN, mDNS (v2). Hinweis: App-Build in der Assistenten-Umgebung nicht testbar (kein JDK) – bitte `./gradlew :app:assembleDebug` laufen lassen.
 
-Permission-Entscheidung: WLAN-Verbindungen brauchen `INTERNET`, das kollidiert mit „keine INTERNET-Berechtigung". Optionen und Empfehlung (WLAN+TLS, Netzwerk-Code gekapselt in `conference/`, README-Claim wird mit der Implementierung angepasst) stehen in `docs/KONFERENZMODUS.md`. Entscheidung des Entwicklers steht aus.
+Permission-Entscheidung (getroffen, PR #2): WLAN+TLS mit `INTERNET`, Netzwerk-Code gekapselt im Modul `conference/`; README-Claim angepasst ("INTERNET nur für den Konferenzmodus, lokales WLAN, TLS mit Pinning; ohne Konferenzmodus sendet die App nichts").
 
 ## Offene Entscheidungen
 
 - Lizenz: erledigt – MIT (PR #2).
 - Entwicklungsbranch: angelegt – `optimize/rekorder-ccr` (PR #2).
-- INTERNET vs. lokales Netz für den Konferenzmodus: Optionen/Empfehlung in `docs/KONFERENZMODUS.md`; README-Claim-Anpassung folgt mit der Implementierung. Entscheidung steht aus.
+- INTERNET vs. lokales Netz für den Konferenzmodus: entschieden – WLAN+TLS mit `INTERNET`, gekapselt in `conference/`, README-Claim angepasst (PR #2).
 - Start-Verhalten des Dienstes (siehe Problem 5).
 
 ## Hinweise zur Mitarbeit

@@ -1,7 +1,9 @@
 # Rekorder – Android-Diktier- und Aufnahme-App
 
-Werbefreie Rekorder-App für Android (Min. Android 8.0). Keine Werbung, kein Tracking,
-**keine Internet-Berechtigung**: Aufnahmen verlassen das Gerät nur, wenn du sie selbst teilst.
+Werbefreie Rekorder-App für Android (Min. Android 8.0). Keine Werbung, kein Tracking.
+**Datenschutz:** Aufnahmen verlassen das Gerät nur, wenn du sie selbst teilst. Die
+`INTERNET`-Berechtigung ist **nur für den optionalen Konferenzmodus** deklariert (lokales WLAN,
+TLS mit Zertifikats-Fingerabdruck-Pinning); ohne Konferenzmodus sendet die App nichts.
 
 ## Funktionen
 
