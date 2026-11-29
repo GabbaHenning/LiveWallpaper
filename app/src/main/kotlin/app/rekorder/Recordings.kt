@@ -56,6 +56,21 @@ object Recordings {
                 )
             }
 
+    /**
+     * Benennt eine Aufnahme um. Liefert die neue Datei oder null, wenn der Name leer
+     * oder schon vergeben ist. Arbeitskopie und Undo-Datei werden mitgenommen.
+     */
+    fun rename(context: Context, file: File, newBase: String): File? {
+        val clean = newBase.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").take(60)
+        if (clean.isEmpty()) return null
+        val target = File(file.parentFile, "$clean.wav")
+        if (target.exists()) return null
+        if (!file.renameTo(target)) return null
+        workFile(context, file).takeIf { it.exists() }?.renameTo(workFile(context, target))
+        undoFile(context, file).takeIf { it.exists() }?.renameTo(undoFile(context, target))
+        return target
+    }
+
     fun delete(context: Context, file: File) {
         file.delete()
         undoFile(context, file).delete()

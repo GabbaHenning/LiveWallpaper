@@ -17,10 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +30,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -50,7 +53,6 @@ import app.rekorder.formatTime
 import app.rekorder.service.RecordingService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.runtime.collectAsState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +64,7 @@ fun HomeScreen(onRecord: () -> Unit, onSettings: () -> Unit, onEdit: (String) ->
     var recordings by remember { mutableStateOf<List<RecordingItem>>(emptyList()) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var toDelete by remember { mutableStateOf<RecordingItem?>(null) }
+    var toRename by remember { mutableStateOf<RecordingItem?>(null) }
     var denied by remember { mutableStateOf(false) }
 
     // Liste neu laden, wenn die App wieder sichtbar wird oder sich der Aufnahmezustand ändert.
@@ -119,29 +122,26 @@ fun HomeScreen(onRecord: () -> Unit, onSettings: () -> Unit, onEdit: (String) ->
     ) { pad ->
         LazyColumn(
             modifier = Modifier.padding(pad).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (status != RecStatus.IDLE) {
-                item {
-                    Card(
-                        onClick = onRecord,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            "● Aufnahme läuft · ${formatTime(elapsed)} · antippen zum Öffnen",
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-            }
-
+            // Oben: laufende Aufnahme oder die große Aufnahme-Taste
             item {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
+                if (status != RecStatus.IDLE) {
+                    Card(onClick = onRecord, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                "● Aufnahme läuft · ${formatTime(elapsed)}",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text("Antippen, um zur Aufnahme zu wechseln", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
                 Button(
                     onClick = { onRecordTapped() },
                     modifier = Modifier.fillMaxWidth().height(72.dp),
-                    colors = ButtonDefaults.buttonColors(),
                 ) {
                     Text("Aufnehmen", style = MaterialTheme.typography.titleLarge)
                 }
@@ -157,23 +157,30 @@ fun HomeScreen(onRecord: () -> Unit, onSettings: () -> Unit, onEdit: (String) ->
                 }
             }
 
+            // Liste der Aufnahmen
             item {
                 Text(
-                    "Aufnahmen (${recordings.size})",
+                    "Deine Aufnahmen (${recordings.size})",
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 12.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
 
             if (recordings.isEmpty()) {
-                item { Text("Noch keine Aufnahmen.", style = MaterialTheme.typography.bodyMedium) }
+                item {
+                    Text(
+                        "Noch keine Aufnahmen. Tippe auf „Aufnehmen“, um anzufangen.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
 
             items(recordings, key = { it.file.name }) { item ->
-                RecordingRow(
+                RecordingCard(
                     item = item,
                     onOpen = { onEdit(item.file.name) },
                     onShare = { Share.send(context, item.file) },
+                    onRename = { toRename = item },
                     onDelete = { toDelete = item },
                 )
             }
@@ -181,11 +188,26 @@ fun HomeScreen(onRecord: () -> Unit, onSettings: () -> Unit, onEdit: (String) ->
         }
     }
 
+    toRename?.let { item ->
+        RenameDialog(
+            item = item,
+            onConfirm = { newName ->
+                val result = Recordings.rename(context, item.file, newName)
+                if (result != null) {
+                    toRename = null
+                    refreshKey++
+                }
+                result != null
+            },
+            onDismiss = { toRename = null },
+        )
+    }
+
     toDelete?.let { item ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
             title = { Text("Aufnahme löschen?") },
-            text = { Text("\"${item.title}\" wird endgültig gelöscht.") },
+            text = { Text("„${item.title}“ wird endgültig gelöscht.") },
             confirmButton = {
                 TextButton(onClick = {
                     Recordings.delete(context, item.file)
@@ -201,32 +223,94 @@ fun HomeScreen(onRecord: () -> Unit, onSettings: () -> Unit, onEdit: (String) ->
 }
 
 @Composable
-private fun RecordingRow(
+private fun RecordingCard(
     item: RecordingItem,
     onOpen: () -> Unit,
     onShare: () -> Unit,
+    onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(item.title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Länge ${formatTime(item.durationMs)} · ${sizeLabel(item.file.length())}",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onOpen) { Text("Bearbeiten") }
-                TextButton(onClick = onShare) { Text("Teilen") }
-                TextButton(onClick = onDelete) {
-                    Text("Löschen", color = MaterialTheme.colorScheme.error)
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(item.title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${formatTime(item.durationMs)} · ${sizeLabel(item.file.length())}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Column {
+                TextButton(onClick = { menuOpen = true }) { Text("Mehr") }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Bearbeiten") },
+                        onClick = { menuOpen = false; onOpen() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Teilen") },
+                        onClick = { menuOpen = false; onShare() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Umbenennen") },
+                        onClick = { menuOpen = false; onRename() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Löschen", color = MaterialTheme.colorScheme.error) },
+                        onClick = { menuOpen = false; onDelete() },
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RenameDialog(
+    item: RecordingItem,
+    onConfirm: (String) -> Boolean,
+    onDismiss: () -> Unit,
+) {
+    var name by remember { mutableStateOf(item.file.nameWithoutExtension) }
+    var failed by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Umbenennen") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        failed = false
+                    },
+                    singleLine = true,
+                    label = { Text("Name") },
+                    isError = failed,
+                )
+                if (failed) {
+                    Text(
+                        "Dieser Name ist leer oder schon vergeben.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (!onConfirm(name)) failed = true
+            }) { Text("Speichern") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Abbrechen") }
+        },
+    )
 }
 
 private fun sizeLabel(bytes: Long): String =
@@ -236,4 +320,3 @@ private fun sizeLabel(bytes: Long): String =
 private fun startRecording(context: Context) {
     ContextCompat.startForegroundService(context, RecordingService.intent(context, RecordingService.ACTION_START))
 }
-

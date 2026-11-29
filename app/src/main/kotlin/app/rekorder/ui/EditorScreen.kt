@@ -277,6 +277,11 @@ fun EditorScreen(fileName: String, onBack: () -> Unit) {
             TopAppBar(
                 title = { Text(Recordings.title(file).ifBlank { "Bearbeiten" }) },
                 navigationIcon = { TextButton(onClick = { requestLeave() }) { Text("Zurück") } },
+                actions = {
+                    TextButton(onClick = { save() }, enabled = dirty && !busy) {
+                        Text(if (dirty) "Speichern" else "Gespeichert")
+                    }
+                },
             )
         },
     ) { pad ->
@@ -329,14 +334,6 @@ fun EditorScreen(fileName: String, onBack: () -> Unit) {
 
             if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-
-            Button(
-                onClick = { save() },
-                enabled = dirty && !busy,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (dirty) "Speichern" else "Gespeichert")
-            }
 
             SectionHeader("Schneiden")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
