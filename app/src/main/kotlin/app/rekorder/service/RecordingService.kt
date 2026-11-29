@@ -53,6 +53,7 @@ class RecordingService : Service() {
 
     private fun startRecording() {
         val file = Recordings.newFile(this)
+        AppLog.log("REC", "Aufnahme starten: ${file.name}")
         try {
             startForegroundCompat(buildNotification())
             val c = AudioCapture(
@@ -65,8 +66,10 @@ class RecordingService : Service() {
             capture = c
             currentFile = file
             RecordingState.begin()
+            AppLog.log("REC", "Aufnahme läuft")
             startTorchLoop()
         } catch (e: Exception) {
+            AppLog.error("REC", "Aufnahme konnte nicht starten", e)
             file.delete()
             capture = null
             currentFile = null
@@ -88,6 +91,7 @@ class RecordingService : Service() {
         val file = currentFile
         capture = null
         currentFile = null
+        AppLog.log("REC", "Stopp angefordert")
         torchJob?.cancel()
         torchJob = null
         if (c == null) {
@@ -96,9 +100,15 @@ class RecordingService : Service() {
             return
         }
         scope.launch(Dispatchers.IO) {
-            c.stop()
+            try {
+                c.stop()
+                AppLog.log("REC", "Aufnahme-Thread beendet")
+            } catch (e: Exception) {
+                AppLog.error("REC", "Fehler beim Beenden der Aufnahme", e)
+            }
             Torch.set(this@RecordingService, false)
             RecordingState.finish(file)
+            AppLog.log("REC", "Aufnahme gespeichert: ${file?.name}")
             withContext(Dispatchers.Main) {
                 stopForegroundCompat()
                 stopSelf()
@@ -110,6 +120,7 @@ class RecordingService : Service() {
         val s = SettingsStore.settings.value
         if (!s.torchBlink) return
         val intervalMs = (s.torchIntervalSec * 1000).toLong().coerceAtLeast(FLASH_MS + 200)
+        AppLog.log("TORCH", "Blinken gestartet, Abstand ${intervalMs} ms")
         torchJob = scope.launch {
             try {
                 while (isActive) {
@@ -124,6 +135,7 @@ class RecordingService : Service() {
                 }
             } finally {
                 Torch.set(this@RecordingService, false)
+                AppLog.log("TORCH", "Blinken beendet")
             }
         }
     }

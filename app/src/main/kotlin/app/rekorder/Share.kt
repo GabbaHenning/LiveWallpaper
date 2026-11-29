@@ -11,14 +11,14 @@ import java.io.File
  * Die App selbst braucht dafür keine Internet-Berechtigung.
  */
 object Share {
-    fun send(context: Context, file: File) {
+    fun send(context: Context, file: File, mime: String = "audio/wav") {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = "audio/wav"
+            type = mime
             putExtra(Intent.EXTRA_STREAM, uri)
             clipData = ClipData.newRawUri(file.name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Aufnahme teilen"))
+        context.startActivity(Intent.createChooser(send, "Datei teilen"))
     }
 }

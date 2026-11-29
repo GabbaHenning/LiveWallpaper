@@ -74,9 +74,13 @@ class AudioCapture(
                     onElapsed(total * 1000 / sampleRate)
                 }
             }
+        } catch (e: Throwable) {
+            app.rekorder.AppLog.error("AUDIO", "Fehler in der Aufnahmeschleife", e)
+            throw e
         } finally {
             runCatching { record.stop() }
             record.release()
+            app.rekorder.AppLog.log("AUDIO", "Aufnahmeschleife beendet, $total Samples")
         }
     }
 

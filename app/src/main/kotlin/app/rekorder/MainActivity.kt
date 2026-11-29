@@ -17,6 +17,9 @@ import app.rekorder.ui.RekorderNavHost
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLog.init(this)
+        AppLog.installCrashHandler()
+        AppLog.sessionStart()
         SettingsStore.init(this)
         enableEdgeToEdge()
         setContent { RekorderTheme { Surface(Modifier.fillMaxSize()) { RekorderNavHost() } } }

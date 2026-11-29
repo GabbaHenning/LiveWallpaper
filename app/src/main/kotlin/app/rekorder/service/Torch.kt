@@ -19,7 +19,7 @@ object Torch {
             val id = cachedId ?: findTorchCamera(cm)?.also { cachedId = it } ?: return
             cm.setTorchMode(id, on)
         } catch (e: CameraAccessException) {
-            // Kamera gerade belegt oder nicht verfügbar: Blinken wird übersprungen.
+            app.rekorder.AppLog.error("TORCH", "Kamerazugriff fehlgeschlagen (on=$on)", e)
         } catch (e: IllegalArgumentException) {
             // Kein Blitz vorhanden.
         }

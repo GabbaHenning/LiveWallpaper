@@ -17,6 +17,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import app.rekorder.AppLog
+import app.rekorder.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -147,6 +150,25 @@ fun SettingsScreen(onBack: () -> Unit) {
                 "Gilt für neue Aufnahmen. 44,1 kHz braucht etwa 5 MB pro Minute, 16 kHz etwa 2 MB.",
                 style = MaterialTheme.typography.bodySmall,
             )
+            SectionTitle("Fehlerprotokoll")
+            Text(
+                "Speichert Ereignisse und Fehler, z. B. vor einem Absturz. " +
+                    "Aktuell: ${AppLog.sizeKb()} KB",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        AppLog.exportFile()?.let { Share.send(context, it, mime = "text/plain") }
+                    },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Protokoll teilen") }
+                OutlinedButton(
+                    onClick = { AppLog.clear() },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Leeren") }
+            }
+
             Spacer(Modifier.height(24.dp))
         }
     }
