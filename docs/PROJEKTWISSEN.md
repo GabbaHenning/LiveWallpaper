@@ -61,7 +61,7 @@ Was noch nicht durch einen Build bestätigt ist:
 - `./gradlew :conference:test` (PR #2, Phasen 1+2 inkl. Bugfix `f7d8e51`: BlockMixer-Überlappung, Server-Drain in stopAll) und `./gradlew :app:assembleDebug` liefen nach `git pull` grün in Android Studio (bestätigt durch Entwickler): 25/25 Tests grün (JsonTest, ProtocolTest, FrameCodecTest, SyncTest, TlsTest, RoomInfoTest, BlockMixerTest, ServerClientTest).
 - In-App-Selbsttest Konferenzmodus (Loopback 127.0.0.1, echtes TLS via Android-Runtime, Pinning-Negativtest, Streaming, Mix): auf dem Gerät „OK" (bestätigt durch Entwickler, Commit `900b790`; nach Review-Fix `9ff7695` erneut grün bestätigt). Nach Claudes Folge-Commit `34e66ae` (Startlatenz-Regressionstest, SpoolWriter-Limits + SpoolWriterTest): `./gradlew clean :app:assembleDebug :conference:test` komplett grün (bestätigt durch Entwickler). Zwei-Geräte-Test im WLAN steht noch aus.
 
-Hinweis zur Entwicklungsumgebung: In der Arbeitsumgebung des Assistenten scheitern Gradle-Downloads am Proxy (zufällige 404-Fehler). Deshalb wird in Android Studio gebaut, nicht dort.
+Hinweis zur Entwicklungsumgebung: In der Vibe-Sandbox läuft Gradle inzwischen: JDK 21 via `pip install install-jdk` (Adoptium), Android SDK via cmdline-tools + `sdkmanager "platforms;android-35" "build-tools;35.0.0"`, Wrapper lädt Gradle 8.14.3. Verifiziert: `:dsp:test`, `:conference:test` (31/31) und `:app:assembleDebug` grün in der Sandbox (Tip `34e66ae`/`8d16f0d`). Nur Geräte-Tests (UI, Selbsttest, echtes WLAN) brauchen Android Studio/echte Geräte.
 
 ## Bekannte Probleme
 
