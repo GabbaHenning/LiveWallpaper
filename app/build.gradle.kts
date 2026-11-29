@@ -65,12 +65,11 @@ dependencies {
     // QR-Code: Anzeige + Scan (Kamera) für den Konferenz-Beitritt
     implementation("com.google.zxing:core:3.5.3")
 
-    // Kamera nur für den QR-Scan (ConferenceHub → QrScanScreen)
-    implementation(platform("androidx.camera:camera-bom:1.4.2"))
-    implementation("androidx.camera:camera-core")
-    implementation("androidx.camera:camera-camera2")
-    implementation("androidx.camera:camera-lifecycle")
-    implementation("androidx.camera:camera-view")
+    // Kamera nur für den QR-Scan (ConferenceHub → QrScanScreen); Versionen direkt gepinnt (camera-bom ist lückenhaft)
+    implementation("androidx.camera:camera-core:1.4.1")
+    implementation("androidx.camera:camera-camera2:1.4.1")
+    implementation("androidx.camera:camera-lifecycle:1.4.1")
+    implementation("androidx.camera:camera-view:1.4.1")
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
