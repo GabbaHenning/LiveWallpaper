@@ -47,7 +47,7 @@ Wichtige Dateien in `app/src/main/kotlin/app/rekorder/`:
 - **Einzelne Undo-Stufe:** Die Arbeitskopie wird vor jeder Änderung gesichert.
 - **Speichern nur explizit:** Änderungen liegen zuerst in `filesDir/work`, erst „Speichern“ überschreibt die Aufnahme.
 - **Lizenz: MIT** (Datei `LICENSE`, PR #2).
-- **FLASHLIGHT-Berechtigung deklariert** (PR #2): ohne deklarierte `android.permission.FLASHLIGHT` kann `setTorchMode` auf manchen Geräten eine `SecurityException` werfen. Normale Install-time-Berechtigung, keine Runtime-Abfrage nötig.
+- **Keine FLASHLIGHT-Berechtigung im Manifest:** Die Taschenlampe läuft über `setTorchMode`. Ob ein Gerät eine Berechtigung verlangt, ist nicht belegt. Falls die Taschenlampe nicht geht, ist das der erste Punkt zum Prüfen (Fehler landen im Fehlerprotokoll).
 
 ## Stand und Tests
 

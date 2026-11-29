@@ -46,7 +46,7 @@ sendet ohne Konferenzmodus nichts (im Manifest dokumentieren, im README ehrlich 
 - Verbindung: TLS 1.3 (oder 1.2), selbst-signiertes Zertifikat pro Raum, Pinning über Fingerabdruck aus dem QR-Code.
 - Erste Nachricht nach TLS-Handshake: JSON `{"type":"hello","room":...,"code":...,"fp":...,"clientName":...}` – Master vergleicht `code` und `fp`, antwortet `{"type":"welcome","sampleRate":16000,"assignedId":n}` oder `{"type":"reject","reason":...}`.
 - Steuerung: JSON-Nachrichten mit Längenpräfix (`{"type":"start","t0":...}`, `{"type":"stop"}`, `{"type":"bye"}`).
-- Audiodaten: binäre Frames `[u32 seq][u32 timestampMs][i16 pcm...]` (100 ms = 1600 Samples = 3200 Bytes + 8 Bytes Header ≈ 32 kbit/s… praktisch 256 kbit/s gesamtstrom pro Spur – Bandbreite im LAN unkritisch).
+- Audiodaten: binäre Frames `[u32 seq][u32 timestampMs][i16 pcm...]` (100 ms = 1600 Samples × 2 Byte = 3200 Byte + 8 Byte Header; das ergibt 256 kbit/s pro Spur – im LAN unkritisch).
 - Clock-Sync: nach `welcome` tauschen Master/Teilnehmer 3 Ping-Nachrichten (`{"type":"ping","t":...}` / `{"type":"pong","t0":...,"t1":...}`), Teilnehmer berechnet `ClockSync.sample`.
 - Sequenznummern + Jitter-Puffer auf Master-Seite; bei Verlust: Lücke mit Stille füllen (kein Knacken).
 

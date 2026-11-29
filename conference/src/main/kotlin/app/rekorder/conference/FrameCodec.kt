@@ -10,7 +10,7 @@ import java.nio.ByteOrder
  * Frame-Format auf einem Byte-Stream (big-endian):
  * - Header (8 Bytes): [u32 type][u32 payloadLen]
  * - Control-Frame (type=1): Payload = UTF-8 JSON einer [Msg]
- * - Audio-Frame (type=2): Payload = [u32 seq][u32 timestampMs][i16 PCM little-endian ...]
+ * - Audio-Frame (type=2): Payload = [u32 seq][u32 timestampMs][i16 PCM big-endian ...]
  */
 object FrameCodec {
     const val TYPE_CONTROL = 1
