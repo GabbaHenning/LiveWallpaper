@@ -86,7 +86,7 @@ class AudioEditTest {
     fun minusSixDbHalvesAmplitude() {
         val s = ShortArray(100) { 10000 }
         val out = AudioEdit.gain(s, 0, 50, -6.0)
-        assertEquals(5012, out[0].toInt(), 3)
+        assertEquals(5012.0, out[0].toDouble(), 3.0)
         assertEquals(10000, out[60].toInt())
     }
 
@@ -112,7 +112,7 @@ class AudioEditTest {
     fun normalizeSetsPeak() {
         val s = ShortArray(100) { if (it == 50) 1000 else 0 }
         val out = AudioEdit.normalize(s, 0.89)
-        assertEquals((0.89 * 32767).roundToInt(), AudioEdit.peak(out), 2)
+        assertEquals(0.89 * 32767, AudioEdit.peak(out).toDouble(), 2.0)
     }
 
     @Test
