@@ -1,35 +1,25 @@
 package app.rekorder.conference
 
 import androidx.camera.core.ImageProxy
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.LuminanceSource
-import com.google.zxing.NotFoundException
-import com.google.zxing.PlanarYUVLuminanceSource
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeReader
 
-/** Dekodiert QR-Codes aus CameraX-Frames (YUV-Y-Ebene genügt als Luminanz). */
+/** Dekodiert QR-Codes aus CameraX-Frames über die Y-Ebene (Luminanz). */
 object QrDecoder {
-    private val reader = QRCodeReader()
 
     fun decode(image: ImageProxy): String? {
-        val buffer = image.planes[0].buffer
-        val data = ByteArray(buffer.remaining())
-        buffer.get(data)
-        var source: LuminanceSource = PlanarYUVLuminanceSource(
-            data, image.width, image.height,
-            0, 0, image.width, image.height, false,
-        )
-        // Kameradrehung ausgleichen: alle 4 Drehungen probieren (billig bei KEEP_ONLY_LATEST)
-        repeat(4) {
-            try {
-                return reader.decode(BinaryBitmap(HybridBinarizer(source))).text
-            } catch (_: NotFoundException) {
-                source = source.rotateCounterClockwise()
-            } catch (_: Exception) {
-                return null
+        val w = image.width
+        val h = image.height
+        val plane = image.planes[0]
+        val buf = plane.buffer
+        val rowStride = plane.rowStride
+        val pixelStride = plane.pixelStride
+        // Zeilenabstand der Kamera berücksichtigen (rowStride kann größer als width sein)
+        val out = ByteArray(w * h)
+        for (y in 0 until h) {
+            val rowStart = y * rowStride
+            for (x in 0 until w) {
+                out[y * w + x] = buf.get(rowStart + x * pixelStride)
             }
         }
-        return null
+        return QrLuma.decode(out, w, h)
     }
 }

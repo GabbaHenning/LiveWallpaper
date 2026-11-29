@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import app.rekorder.AppLog
 import app.rekorder.conference.QrDecoder
 import java.util.concurrent.Executors
 
@@ -75,9 +76,13 @@ fun QrScanScreen(onBack: () -> Unit, onScanned: (String) -> Unit) {
                         val text = QrDecoder.decode(image)
                         if (text != null) {
                             consumed = true
-                            onScanned(text)
+                            // Navigation nur auf dem Hauptthread
+                            ContextCompat.getMainExecutor(context).execute { onScanned(text) }
                         }
                     }
+                } catch (e: Throwable) {
+                    // Ein fehlerhaftes Kamerabild darf die App nicht beenden
+                    AppLog.error("QR", "Fehler beim Dekodieren", e)
                 } finally {
                     image.close()
                 }
