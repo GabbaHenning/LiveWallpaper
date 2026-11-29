@@ -84,3 +84,11 @@ sendet ohne Konferenzmodus nichts (im Manifest dokumentieren, im README ehrlich 
 - Paketverlust → kurze Stille statt Artefakten (kein aufwendiges PLC in v1).
 - Akkuverbrauch durch dauerhaftes Streamen hoch – Hinweis in der UI.
 - iOS: separate App nötig (eigenes Projekt).
+
+## Entscheidungen für Phase 2 (verbindlich)
+
+- **Audio nicht im Speicher sammeln.** Der Master schreibt jede Spur während der Aufnahme direkt in eine eigene Datei (Pfad z. B. `filesDir/conference/<sessionId>/track-<id>.pcm`). Bei 256 kbit/s pro Spur sind das ca. 115 MB pro Stunde und Spur.
+- **Mischen beim Stopp streamend:** Die Spuren werden aus den Dateien gelesen und in einem Durchlauf in die WAV geschrieben (`WavWriter` mit Blockweise-Schreiben). Kein Komplett-Array pro Spur im RAM. `ConferenceMix` braucht dafür eine Variante, die aus Blöcken arbeitet.
+- **Maximale Dauer:** 2 Stunden pro Konferenz-Aufnahme. Der Master beendet die Aufnahme automatisch dort und zeigt es in der UI an.
+- **TLS:** Fingerabdruck-Pinning mit selbst-signiertem RSA-2048-Zertifikat pro Raum. Kein CA-Modell.
+- **Tests:** Loopback über 127.0.0.1 mit echtem TLS. Ein Test für die Dateispeicherung (Spur wird während der Aufnahme geschrieben, nicht erst am Ende).
