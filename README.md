@@ -98,4 +98,4 @@ Beim ersten Start fragt die App nach der Mikrofon-Berechtigung (und, ab Android 
 
 ## Lizenz
 
-Noch nicht festgelegt.
+MIT – siehe Datei [LICENSE](LICENSE).
