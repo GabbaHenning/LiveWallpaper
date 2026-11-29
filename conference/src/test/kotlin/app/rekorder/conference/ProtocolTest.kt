@@ -14,6 +14,7 @@ class ProtocolTest {
             Msg.Reject("falscher code"),
             Msg.Ping(123456789L),
             Msg.Pong(1L, 2L),
+            Msg.Sync(1.5),
             Msg.Start(99L),
             Msg.Stop(100L),
             Msg.Bye,

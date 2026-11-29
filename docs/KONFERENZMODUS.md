@@ -23,12 +23,14 @@ Nicht-Ziele (v1): iOS (separates Projekt), Video, Realtime-Mithören beim Master
    antworten und messen `t0..t3` nach dem NTP-Prinzip (`ClockSync.sample`), daraus
    `ClockSync.best` → Versatz `offsetMs` pro Teilnehmer.
 4. **Live-Streaming**: Jeder Teilnehmer streamt PCM (16 Bit, Mono, 16 kHz ≈ 256 kbit/s) in
-   Blöcken (z. B. 100 ms) mit Sequenznummer an den Master. Der Master puffert pro Spur
-   (Jitter-Puffer, z. B. 500 ms) und zählt Paketverluste.
+   Blöcken (z. B. 100 ms) mit Sequenznummer und Zeitstempel an den Master. Der Master schreibt jede
+   Spur **sofort in eine eigene Datei** (`SpoolWriter`, Roh-PCM) – nicht in den RAM (256 kbit/s
+   wären ~115 MB/h pro Spur). Lücken (Paketverlust) werden mit Stille gefüllt.
 5. **Stopp**: Master sendet `STOP`, alle Teilnehmer senden ihre Restblöcke, dann `BYE`.
-6. **Mischen**: Master rechnet jeden Versatz in Samples um (`offsetSamples = offsetMs * sampleRate / 1000`,
-   negativ = früher starten), ruft `ConferenceMix.mix(tracks)` auf und speichert das Ergebnis als WAV
-   in `recordings/` (gleiche Dateiverwaltung wie normale Aufnahmen, inkl. Editor/Share).
+6. **Mischen als eigener Schritt**: Beim Stopp werden die Spool-Dateien **blockweise** gemischt
+   (`BlockMixer`, 4096 Samples pro Block, Regel identisch zu `ConferenceMix.mix`: Summe/√Anzahl
+   aktiver Spuren) und als WAV gespeichert. Maximale Dauer: **2 Stunden** (`MAX_DURATION_MS`),
+   danach stoppt der Master automatisch; die Dauer wird in der UI angezeigt.
 
 ## Transport (offene Entscheidung – beeinflusst Permissions!)
 
@@ -70,10 +72,10 @@ sendet ohne Konferenzmodus nichts (im Manifest dokumentieren, im README ehrlich 
 
 ## Phasen
 
-1. Protokoll + Transport nur lokal (Loopback), Unit-Tests grün.
-2. Master-Server + Teilnehmer-Client im LAN, ein Gerät, manueller Test.
-3. QR-Join + TLS-Pinning + UI.
-4. Jitter-Puffer, Verlustbehandlung, ClockSync-Feinschliff.
+1. Protokoll + Transport nur lokal (Loopback), Unit-Tests grün. **Erledigt** (Modul `:conference`: FrameCodec/Protocol/Json/Sync + Tls/RoomInfo/SpoolWriter/BlockMixer/ConferenceServer/ConferenceClient).
+2. Master-Server + Teilnehmer-Client im LAN **mit TLS-Pinning**, Audio-Spooling auf Datei, Block-Mixing, max. 2 h. **Erledigt** (gleicher Stand, Loopback-Tests inkl. falscher Code/falscher Fingerabdruck).
+3. QR-Join (Anzeige + Scan) + UI (Hub/Room-Screens), Einbindung in `app` inkl. `INTERNET`-Permission und README-Claim-Anpassung.
+4. Zwei-Geräte-Test im echten WLAN, ClockSync-Feinschliff, Jitter-Statistik in der UI.
 5. README/PROJEKTWISSEN aktualisieren, Privacy-Claim präzisieren.
 
 ## Bekannte Grenzen

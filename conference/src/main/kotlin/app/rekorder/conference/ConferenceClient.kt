@@ -1,0 +1,81 @@
+package app.rekorder.conference
+
+import app.rekorder.dsp.ClockSync
+import java.io.InputStream
+import java.io.OutputStream
+import javax.net.ssl.SSLSocket
+
+/**
+ * Teilnehmer-Seite des Konferenzmodus: verbindet sich per TLS (Fingerabdruck-Pinning), macht den
+ * Handshake (Hello/Welcome), synchronisiert die Uhr (Ping/Pong + [ClockSync]) und streamt Audio-Frames.
+ */
+class ConferenceClient(
+    private val room: String,
+    private val code: String,
+    private val expectedFp: String,
+    private val clientName: String,
+) {
+    private var socket: SSLSocket? = null
+    private var inp: InputStream? = null
+    private var out: OutputStream? = null
+
+    var assignedId = -1
+        private set
+
+    @Volatile
+    var offsetMs = 0.0
+        private set
+
+    /** Verbindet und führt den Handshake aus; wirft bei Reject oder falschem Fingerabdruck. */
+    fun connect(info: RoomInfo) {
+        val s = Tls.clientSocket(Tls.clientContext(expectedFp), info.host, info.port)
+        socket = s
+        inp = s.getInputStream()
+        out = s.getOutputStream()
+        FrameCodec.writeControl(out!!, Msg.Hello(room, code, expectedFp, clientName))
+        when (val resp = (FrameCodec.read(inp!!) as FrameCodec.Frame.Control).msg) {
+            is Msg.Welcome -> assignedId = resp.assignedId
+            is Msg.Reject -> {
+                close()
+                throw ProtocolException(" Beitritt abgelehnt: ${resp.reason}")
+            }
+            else -> {
+                close()
+                throw ProtocolException("Unerwartete Antwort vom Server: $resp")
+            }
+        }
+    }
+
+    /**
+     * Misst den Uhren-Versatz zum Master (NTP-artig, [rounds] Messungen, beste gewinnt) und meldet
+     * ihn dem Master per [Msg.Sync]. Auf dem LAN genügen wenige ms Genauigkeit.
+     */
+    fun syncClock(rounds: Int = 3) {
+        val samples = (1..rounds).map {
+            val t0 = System.currentTimeMillis()
+            FrameCodec.writeControl(out!!, Msg.Ping(t0))
+            val pong = (FrameCodec.read(inp!!) as FrameCodec.Frame.Control).msg as Msg.Pong
+            val t3 = System.currentTimeMillis()
+            Sync.sample(t0, pong.t1, pong.t1, t3)
+        }
+        offsetMs = ClockSync.best(samples)?.offsetMs ?: 0.0
+        FrameCodec.writeControl(out!!, Msg.Sync(offsetMs))
+    }
+
+    fun sendAudio(seq: Int, timestampMs: Int, pcm: ShortArray) {
+        FrameCodec.writeAudio(out!!, seq, timestampMs, pcm)
+    }
+
+    fun start(t0: Long) = FrameCodec.writeControl(out!!, Msg.Start(t0))
+
+    fun stop(t0: Long) = FrameCodec.writeControl(out!!, Msg.Stop(t0))
+
+    fun bye() {
+        runCatching { FrameCodec.writeControl(out!!, Msg.Bye) }
+        close()
+    }
+
+    fun close() {
+        runCatching { socket?.close() }
+    }
+}

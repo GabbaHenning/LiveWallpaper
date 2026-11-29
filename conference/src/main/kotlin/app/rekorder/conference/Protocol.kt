@@ -24,6 +24,11 @@ sealed class Msg {
         override val type = "pong"
     }
 
+    /** Teilnehmer meldet dem Master seinen per ClockSync ermittelten Uhren-Versatz. */
+    data class Sync(val offsetMs: Double) : Msg() {
+        override val type = "sync"
+    }
+
     data class Start(val t0: Long) : Msg() {
         override val type = "start"
     }
@@ -50,6 +55,7 @@ object Protocol {
             is Msg.Reject -> mapOf("type" to m.type, "reason" to m.reason)
             is Msg.Ping -> mapOf("type" to m.type, "t" to m.t)
             is Msg.Pong -> mapOf("type" to m.type, "t0" to m.t0, "t1" to m.t1)
+            is Msg.Sync -> mapOf("type" to m.type, "offsetMs" to m.offsetMs)
             is Msg.Start -> mapOf("type" to m.type, "t0" to m.t0)
             is Msg.Stop -> mapOf("type" to m.type, "t0" to m.t0)
             is Msg.Bye -> mapOf("type" to m.type)
@@ -64,6 +70,7 @@ object Protocol {
             "reject" -> Msg.Reject(str(o, "reason"))
             "ping" -> Msg.Ping(long(o, "t"))
             "pong" -> Msg.Pong(long(o, "t0"), long(o, "t1"))
+            "sync" -> Msg.Sync(double(o, "offsetMs"))
             "start" -> Msg.Start(long(o, "t0"))
             "stop" -> Msg.Stop(long(o, "t0"))
             "bye" -> Msg.Bye
@@ -80,6 +87,9 @@ object Protocol {
 
     private fun int(o: Map<String, Any?>, k: String) =
         (o[k] as? Number)?.toInt() ?: throw ProtocolException("Feld '$k' fehlt oder ist keine Zahl")
+
+    private fun double(o: Map<String, Any?>, k: String) =
+        (o[k] as? Number)?.toDouble() ?: throw ProtocolException("Feld '$k' fehlt oder ist keine Zahl")
 }
 
 class ProtocolException(message: String) : Exception(message)
