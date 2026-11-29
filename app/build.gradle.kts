@@ -44,6 +44,14 @@ android {
         compose = true
     }
 
+    packaging {
+        resources {
+            // BouncyCastle-JARs (bcpkix/bcutil/bcprov) sind Multi-Release-JARs; die OSGi-Manifeste
+            // unter META-INF/versions/9 kollidieren sonst beim mergeDebugJavaResource.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
