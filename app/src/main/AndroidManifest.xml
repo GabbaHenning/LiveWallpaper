@@ -3,6 +3,8 @@
 
     <!-- Keine INTERNET-Berechtigung: die App sendet nichts und enthält keine Werbung. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Für CameraManager.setTorchMode (Taschenlampe blinkt): normale Install-time-Berechtigung, keine Runtime-Abfrage nötig. Doku: FLASHLIGHT. -->
+    <uses-permission android:name="android.permission.FLASHLIGHT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
