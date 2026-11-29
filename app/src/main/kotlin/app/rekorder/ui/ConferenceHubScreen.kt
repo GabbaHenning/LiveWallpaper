@@ -38,7 +38,6 @@ fun ConferenceHubScreen(onBack: () -> Unit, onEnterRoom: () -> Unit, onScanQr: (
     val scope = rememberCoroutineScope()
     val message by ConferenceController.message.collectAsState()
     var uri by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
     var selfTestRunning by remember { mutableStateOf(false) }
     var selfTestResult by remember { mutableStateOf<String?>(null) }
 
@@ -59,7 +58,12 @@ fun ConferenceHubScreen(onBack: () -> Unit, onEnterRoom: () -> Unit, onScanQr: (
                     "(lokales WLAN, TLS mit Fingerabdruck-Pinning, max. 2 h)."
             )
             Button(
-                onClick = { ConferenceController.createRoom(); onEnterRoom() },
+                onClick = {
+                    scope.launch {
+                        ConferenceController.createRoom()
+                        onEnterRoom()
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Raum erstellen (Master)")
@@ -79,11 +83,8 @@ fun ConferenceHubScreen(onBack: () -> Unit, onEnterRoom: () -> Unit, onScanQr: (
             )
             Button(
                 onClick = {
-                    try {
-                        ConferenceController.join(uri)
-                        onEnterRoom()
-                    } catch (e: Exception) {
-                        error = e.message ?: e.javaClass.simpleName
+                    scope.launch {
+                        if (ConferenceController.join(uri)) onEnterRoom()
                     }
                 },
                 enabled = uri.isNotBlank(),
@@ -91,7 +92,6 @@ fun ConferenceHubScreen(onBack: () -> Unit, onEnterRoom: () -> Unit, onScanQr: (
             ) {
                 Text("Raum beitreten")
             }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             OutlinedButton(
                 onClick = {

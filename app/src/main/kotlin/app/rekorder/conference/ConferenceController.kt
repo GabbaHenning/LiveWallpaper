@@ -13,15 +13,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import java.io.RandomAccessFile
 
 /**
  * Orchestriert den Konferenzmodus in der App: Raum erstellen/beitreten, Aufnahme starten/stoppen,
- * Mischen. Status läuft über StateFlows, die Screens beobachten.
+ * Mischen. Alle Funktionen laufen auf Dispatchers.IO (nie auf dem Hauptthread).
  *
- * Ablauf: Master erstellt Raum (QR mit host/port/room/code/fp) → Teilnehmer joinen per Link →
+ * Lebenszyklus: **eine Aufnahme pro Raum** – nach stopRecording() ist der Raum fertig (Ergebnis +
+ * Verlassen in der UI), Server/Sessions/Spools werden nicht wiederverwendet.
+ *
+ * Ablauf: Master erstellt Raum (QR mit host/port/room/code/fp) → Teilnehmer joinen per QR/Link →
  * Master startet Aufnahme (broadcast START) → Teilnehmer streamen PCM-Frames (16 kHz mono) →
  * Master stoppt (stopAll) → gemischte WAV landet in recordings/.
  */
@@ -52,6 +55,7 @@ object ConferenceController {
     private var server: ConferenceServer? = null
     private var client: ConferenceClient? = null
     private var capture: AudioCapture? = null
+    private var spoolDir: File? = null
     private var seq = 0
     private var sentSamples = 0L
 
@@ -64,8 +68,10 @@ object ConferenceController {
         _message.value = msg
     }
 
-    fun createRoom() {
-        val ctx = appContext ?: return
+    suspend fun createRoom() = withContext(Dispatchers.IO) {
+        val ctx = appContext ?: return@withContext
+        runCatching { server?.stopAll() } // Doppelklick auf „Raum erstellen" räumt alten Server auf
+        spoolDir?.deleteRecursively()
         val room = "Raum ${(1000..9999).random()}"
         val code = (100000..999999).random().toString()
         val dir = File(ctx.cacheDir, "conference_${System.currentTimeMillis()}").apply { mkdirs() }
@@ -76,48 +82,64 @@ object ConferenceController {
         }
         val info = s.start()
         server = s
+        spoolDir = dir
         _roomInfo.value = info
         _role.value = Role.MASTER
         _status.value = Status.IN_ROOM
+        _resultFile.value = null
         AppLog.log("CONF", "Raum erstellt: $room auf Port ${info.port}")
     }
 
-    /** Wirft ProtocolException (Reject) oder SSLHandshakeException (falscher Fingerabdruck). */
-    fun join(uri: String) {
-        val info = RoomInfo.fromUri(uri.trim())
-        val c = ConferenceClient(info.room, info.code, info.fp, Build.MODEL ?: "Gerät")
-        c.connect(info)
-        c.syncClock()
-        client = c
-        _roomInfo.value = info
-        _role.value = Role.CLIENT
-        _status.value = Status.IN_ROOM
-        c.listen { msg ->
-            when (msg) {
-                is Msg.Start -> startClientCapture()
-                is Msg.Stop -> stopClientCapture()
-                else -> {}
+    /** Wirft nichts; liefert false und setzt eine Fehlermeldung, wenn der Beitritt fehlschlägt. */
+    suspend fun join(uri: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val info = RoomInfo.fromUri(uri.trim())
+            val c = ConferenceClient(info.room, info.code, info.fp, Build.MODEL ?: "Gerät")
+            try {
+                c.connect(info)
+                c.syncClock()
+            } catch (e: Exception) {
+                c.close() // Socket schließen, auch wenn syncClock fehlschlägt
+                throw e
             }
+            client = c
+            _roomInfo.value = info
+            _role.value = Role.CLIENT
+            _status.value = Status.IN_ROOM
+            _resultFile.value = null
+            c.listen { msg ->
+                when (msg) {
+                    is Msg.Start -> startClientCapture()
+                    is Msg.Stop -> stopClientCapture()
+                    else -> {}
+                }
+            }
+            AppLog.log("CONF", "Beigetreten: ${info.room} als #${c.assignedId}, Offset ${c.offsetMs} ms")
+            true
+        } catch (e: Exception) {
+            AppLog.error("CONF", "Beitritt fehlgeschlagen", e)
+            _message.value = "Beitritt fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}"
+            false
         }
-        AppLog.log("CONF", " beigetreten: ${info.room} als #${c.assignedId}, Offset ${c.offsetMs} ms")
     }
 
-    fun startRecording() {
-        if (_role.value == Role.MASTER) {
-            server?.broadcastStart(System.currentTimeMillis())
-            startMasterCapture()
-        }
+    /** Nur im Master, nur wenn noch keine Aufnahme fertig ist (eine Aufnahme pro Raum). */
+    suspend fun startRecording() = withContext(Dispatchers.IO) {
+        if (_role.value != Role.MASTER) return@withContext
+        if (_status.value != Status.IN_ROOM || _resultFile.value != null) return@withContext
+        server?.broadcastStart(System.currentTimeMillis())
+        startMasterCapture()
         _status.value = Status.RECORDING
         _elapsedMs.value = 0L
     }
 
-    fun stopRecording() {
+    suspend fun stopRecording() = withContext(Dispatchers.IO) {
         runCatching { capture?.stop() }
         capture = null
         if (_role.value == Role.MASTER) {
             val mixed = server?.stopAll(listOfNotNull(masterTrackFile()))
             if (mixed != null) {
-                val ctx = appContext ?: return
+                val ctx = appContext ?: return@withContext
                 val target = Recordings.newFile(ctx)
                 mixed.copyTo(target, overwrite = true)
                 _resultFile.value = target
@@ -128,7 +150,11 @@ object ConferenceController {
         _elapsedMs.value = 0L
     }
 
-    fun leave() {
+    /** Verlässt den Raum. Master mit laufender Aufnahme: speichert vorher (nicht verwerfen). */
+    suspend fun leave() = withContext(Dispatchers.IO) {
+        if (_role.value == Role.MASTER && _status.value == Status.RECORDING) {
+            stopRecording()
+        }
         runCatching { capture?.stop() }
         capture = null
         runCatching { client?.bye() }
@@ -137,12 +163,24 @@ object ConferenceController {
             runCatching { server?.stopAll() }
         }
         server = null
+        cleanupCache()
         _role.value = Role.NONE
         _status.value = Status.IDLE
         _roomInfo.value = null
         _participants.value = emptyList()
         _resultFile.value = null
         _elapsedMs.value = 0L
+    }
+
+    /** Löscht Spool-/Mix-/Master-Dateien aus dem Cache. */
+    private fun cleanupCache() {
+        val ctx = appContext ?: return
+        spoolDir?.deleteRecursively()
+        spoolDir = null
+        File(ctx.cacheDir, "conf_master.wav").delete()
+        File(ctx.cacheDir, "conf_client.wav").delete()
+        File(ctx.cacheDir, "track_master.pcm").delete()
+        ctx.cacheDir.listFiles()?.filter { it.name.startsWith("selftest_") }?.forEach { it.deleteRecursively() }
     }
 
     private fun startMasterCapture() {
@@ -189,16 +227,23 @@ object ConferenceController {
         _elapsedMs.value = 0L
     }
 
-    /** Eigene Master-Aufnahme (WAV) als Roh-PCM-Spur mit Offset 0 fürs Mischen. */
+    /** Eigene Master-Aufnahme (WAV) per Stream in eine Roh-PCM-Spur kopieren (nicht komplett laden). */
     private fun masterTrackFile(): BlockMixer.TrackFile? {
         val ctx = appContext ?: return null
         val wav = File(ctx.cacheDir, "conf_master.wav")
-        if (!wav.exists()) return null
-        val data = Wav.read(wav)
+        if (!wav.exists() || wav.length() <= Wav.HEADER_SIZE) return null
         val pcm = File(ctx.cacheDir, "track_master.pcm")
-        val bb = ByteBuffer.allocate(data.samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-        for (s in data.samples) bb.putShort(s)
-        pcm.writeBytes(bb.array())
+        RandomAccessFile(wav, "r").use { src ->
+            src.seek(Wav.HEADER_SIZE.toLong()) // WavWriter schreibt immer den 44-Byte-Standard-Header
+            pcm.outputStream().use { out ->
+                val buf = ByteArray(65536)
+                while (true) {
+                    val n = src.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                }
+            }
+        }
         return BlockMixer.TrackFile(pcm, 0)
     }
 }

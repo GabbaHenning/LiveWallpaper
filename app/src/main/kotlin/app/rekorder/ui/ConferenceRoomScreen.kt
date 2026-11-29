@@ -18,6 +18,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,7 @@ import app.rekorder.Recordings
 import app.rekorder.conference.ConferenceController
 import app.rekorder.conference.QrCode
 import app.rekorder.formatTime
+import kotlinx.coroutines.launch
 
 /** Konferenzraum: QR/Link für Teilnehmer (Master), Teilnehmerliste, Start/Stopp, Ergebnis. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,13 +38,19 @@ fun ConferenceRoomScreen(onBack: () -> Unit, onOpenRecording: (String) -> Unit) 
     val participants by ConferenceController.participants.collectAsState()
     val elapsed by ConferenceController.elapsedMs.collectAsState()
     val result by ConferenceController.resultFile.collectAsState()
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Konferenzraum") },
                 navigationIcon = {
-                    TextButton(onClick = { ConferenceController.leave(); onBack() }) { Text("Verlassen") }
+                    TextButton(onClick = {
+                        scope.launch {
+                            ConferenceController.leave()
+                            onBack()
+                        }
+                    }) { Text("Verlassen") }
                 },
             )
         },
@@ -73,13 +81,20 @@ fun ConferenceRoomScreen(onBack: () -> Unit, onOpenRecording: (String) -> Unit) 
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
-            if (role == ConferenceController.Role.MASTER) {
+            // Eine Aufnahme pro Raum: nach dem Mischen (result != null) gibt es keinen Start-Button mehr
+            if (role == ConferenceController.Role.MASTER && result == null) {
                 if (status == ConferenceController.Status.RECORDING) {
-                    Button(onClick = { ConferenceController.stopRecording() }, modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { scope.launch { ConferenceController.stopRecording() } },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text("Stopp & zu einer Datei mischen")
                     }
                 } else {
-                    Button(onClick = { ConferenceController.startRecording() }, modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { scope.launch { ConferenceController.startRecording() } },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text("Aufnahme starten")
                     }
                 }

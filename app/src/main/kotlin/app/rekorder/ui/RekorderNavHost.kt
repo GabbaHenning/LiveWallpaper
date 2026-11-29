@@ -1,6 +1,7 @@
 package app.rekorder.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -27,17 +28,15 @@ fun RekorderNavHost() {
             )
         }
         composable("conference/scan") {
+            val scope = rememberCoroutineScope()
             QrScanScreen(
                 onBack = { nav.popBackStack() },
                 onScanned = { text ->
                     nav.popBackStack()
-                    try {
-                        app.rekorder.conference.ConferenceController.join(text)
-                        nav.navigate("conference/room")
-                    } catch (e: Exception) {
-                        app.rekorder.conference.ConferenceController.notify(
-                            "Beitritt fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}"
-                        )
+                    scope.launch {
+                        if (app.rekorder.conference.ConferenceController.join(text)) {
+                            nav.navigate("conference/room")
+                        }
                     }
                 },
             )

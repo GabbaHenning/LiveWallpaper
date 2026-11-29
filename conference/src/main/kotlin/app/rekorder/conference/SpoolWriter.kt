@@ -9,20 +9,31 @@ import java.nio.ByteOrder
 /**
  * Schreibt empfangene Audio-Frames direkt in eine Datei (Roh-PCM, 16 Bit little-endian, mono) –
  * nicht in den Speicher. Lücken zwischen Frames (Paketverlust) werden mit Stille gefüllt,
- * zu spät oder doppelt ankommende Frames werden abgeschnitten.
+ * zu spät/doppelte Frames abgeschnitten. Riesige Zeitsprung-Lücken werden begrenzt (sonst ~68 GB Nullen).
+ * Alle Zugriffe sind synchronisiert (Server-Handler und stopAll können parallel schreiben/schließen).
  */
 class SpoolWriter(val file: File, private val sampleRate: Int) : Closeable {
     private val raf = RandomAccessFile(file, "rw")
+    private val lock = Any()
     private var written = 0L
 
-    fun writeFrame(timestampMs: Int, pcm: ShortArray) {
-        var start = timestampMs.toLong() * sampleRate / 1000
+    init {
+        raf.setLength(0) // Datei sicher leer starten (kein "rw"-Restbestand)
+    }
+
+    fun writeFrame(timestampMs: Int, pcm: ShortArray) = synchronized(lock) {
+        if (pcm.isEmpty()) return
+        var start = timestampMs.coerceAtLeast(0).toLong() * sampleRate / 1000
         var data = pcm
         if (start < written) {
             val skip = (written - start).toInt()
             if (skip >= pcm.size) return
             start = written
             data = pcm.copyOfRange(skip, pcm.size)
+        }
+        val maxGap = MAX_GAP_MS * sampleRate / 1000
+        if (start - written > maxGap) {
+            start = written // unplausibler Zeitsprung: Lücke nicht mit Nullen füllen
         }
         if (start > written) writeZeros((start - written).toInt())
         raf.seek(written * 2)
@@ -44,7 +55,12 @@ class SpoolWriter(val file: File, private val sampleRate: Int) : Closeable {
         written += n
     }
 
-    fun samplesWritten(): Long = written
+    fun samplesWritten(): Long = synchronized(lock) { written }
 
-    override fun close() = raf.close()
+    override fun close() = synchronized(lock) { raf.close() }
+
+    companion object {
+        /** Maximale Lücke in ms, die mit Stille aufgefüllt wird. */
+        const val MAX_GAP_MS = 10_000L
+    }
 }

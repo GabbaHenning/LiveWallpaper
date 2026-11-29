@@ -19,6 +19,7 @@ class ConferenceClient(
     private var socket: SSLSocket? = null
     private var inp: InputStream? = null
     private var out: OutputStream? = null
+    private val writeLock = Any() // Audio-Thread und Bye/Stop dürfen nicht parallel schreiben
 
     var assignedId = -1
         private set
@@ -33,12 +34,14 @@ class ConferenceClient(
         socket = s
         inp = s.getInputStream()
         out = s.getOutputStream()
-        FrameCodec.writeControl(out!!, Msg.Hello(room, code, expectedFp, clientName))
+        synchronized(writeLock) {
+            FrameCodec.writeControl(out!!, Msg.Hello(room, code, expectedFp, clientName))
+        }
         when (val resp = (FrameCodec.read(inp!!) as FrameCodec.Frame.Control).msg) {
             is Msg.Welcome -> assignedId = resp.assignedId
             is Msg.Reject -> {
                 close()
-                throw ProtocolException(" Beitritt abgelehnt: ${resp.reason}")
+                throw ProtocolException("Beitritt abgelehnt: ${resp.reason}")
             }
             else -> {
                 close()
@@ -54,13 +57,13 @@ class ConferenceClient(
     fun syncClock(rounds: Int = 3) {
         val samples = (1..rounds).map {
             val t0 = System.currentTimeMillis()
-            FrameCodec.writeControl(out!!, Msg.Ping(t0))
+            synchronized(writeLock) { FrameCodec.writeControl(out!!, Msg.Ping(t0)) }
             val pong = (FrameCodec.read(inp!!) as FrameCodec.Frame.Control).msg as Msg.Pong
             val t3 = System.currentTimeMillis()
             Sync.sample(t0, pong.t1, pong.t1, t3)
         }
         offsetMs = ClockSync.best(samples)?.offsetMs ?: 0.0
-        FrameCodec.writeControl(out!!, Msg.Sync(offsetMs))
+        synchronized(writeLock) { FrameCodec.writeControl(out!!, Msg.Sync(offsetMs)) }
     }
 
     /**
@@ -81,15 +84,15 @@ class ConferenceClient(
     }
 
     fun sendAudio(seq: Int, timestampMs: Int, pcm: ShortArray) {
-        FrameCodec.writeAudio(out!!, seq, timestampMs, pcm)
+        synchronized(writeLock) { FrameCodec.writeAudio(out!!, seq, timestampMs, pcm) }
     }
 
-    fun start(t0: Long) = FrameCodec.writeControl(out!!, Msg.Start(t0))
+    fun start(t0: Long) = synchronized(writeLock) { FrameCodec.writeControl(out!!, Msg.Start(t0)) }
 
-    fun stop(t0: Long) = FrameCodec.writeControl(out!!, Msg.Stop(t0))
+    fun stop(t0: Long) = synchronized(writeLock) { FrameCodec.writeControl(out!!, Msg.Stop(t0)) }
 
     fun bye() {
-        runCatching { FrameCodec.writeControl(out!!, Msg.Bye) }
+        synchronized(writeLock) { runCatching { FrameCodec.writeControl(out!!, Msg.Bye) } }
         close()
     }
 

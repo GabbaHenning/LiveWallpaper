@@ -49,8 +49,8 @@ sendet ohne Konferenzmodus nichts (im Manifest dokumentieren, im README ehrlich 
 - Erste Nachricht nach TLS-Handshake: JSON `{"type":"hello","room":...,"code":...,"fp":...,"clientName":...}` – Master vergleicht `code` und `fp`, antwortet `{"type":"welcome","sampleRate":16000,"assignedId":n}` oder `{"type":"reject","reason":...}`.
 - Steuerung: JSON-Nachrichten mit Längenpräfix (`{"type":"start","t0":...}`, `{"type":"stop"}`, `{"type":"bye"}`).
 - Audiodaten: binäre Frames `[u32 seq][u32 timestampMs][i16 pcm...]` (100 ms = 1600 Samples × 2 Byte = 3200 Byte + 8 Byte Header; das ergibt 256 kbit/s pro Spur – im LAN unkritisch).
-- Clock-Sync: nach `welcome` tauschen Master/Teilnehmer 3 Ping-Nachrichten (`{"type":"ping","t":...}` / `{"type":"pong","t0":...,"t1":...}`), Teilnehmer berechnet `ClockSync.sample`.
-- Sequenznummern + Jitter-Puffer auf Master-Seite; bei Verlust: Lücke mit Stille füllen (kein Knacken).
+- Clock-Sync: nach `welcome` tauschen Master/Teilnehmer 3 Ping-Nachrichten, Teilnehmer berechnet `ClockSync.sample` und schickt `sync`. **Zeitstempel-Semantik (entschieden):** Clients senden ms relativ zum eigenen Start; der Server rechnet beim Spoolen in Master-Zeit um (`ts_master = ts_client + offsetMs`), alle Spuren haben beim Mix Offset 0. **Eine Aufnahme pro Raum:** nach `stopAll()` ist der Raum fertig (Ergebnis + Verlassen); Server/Sessions/Spools werden nicht wiederverwendet.
+- Sequenznummern + Jitter-Puffer auf Master-Seite; bei Verlust: Lücke mit Stille füllen (kein Knacken). Lücken werden auf max. 10 s begrenzt (kein 68-GB-Nullen-Bug). Connect/Handshake haben Timeouts (10 s/15 s). Alle Socket-Schreibzugriffe pro Session sind gelockt; Frames werden atomar in einem write() gesendet. Watchdog stoppt nach max. 2 h automatisch ab Aufnahmestart.
 
 ## UI (Compose, neue Screens)
 

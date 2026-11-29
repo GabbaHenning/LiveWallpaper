@@ -69,7 +69,22 @@ object Tls {
     fun serverSocket(ctx: SSLContext, port: Int = 0): SSLServerSocket =
         ctx.serverSocketFactory.createServerSocket(port) as SSLServerSocket
 
-    /** Startet den Handshake sofort; schlägt bei falschem Fingerabdruck mit SSLHandshakeException fehl. */
-    fun clientSocket(ctx: SSLContext, host: String, port: Int): SSLSocket =
-        (ctx.socketFactory.createSocket(host, port) as SSLSocket).apply { startHandshake() }
+    /**
+     * Verbindet mit Connect-/Handshake-Timeout (sonst hängt eine tote Gegenstelle ewig);
+     * schlägt bei falschem Fingerabdruck mit SSLHandshakeException fehl.
+     */
+    fun clientSocket(
+        ctx: SSLContext,
+        host: String,
+        port: Int,
+        connectTimeoutMs: Int = 10_000,
+        handshakeTimeoutMs: Int = 15_000,
+    ): SSLSocket {
+        val s = ctx.socketFactory.createSocket() as SSLSocket
+        s.connect(java.net.InetSocketAddress(host, port), connectTimeoutMs)
+        s.soTimeout = handshakeTimeoutMs
+        s.startHandshake()
+        s.soTimeout = 0 // nach dem Handshake wieder blockierend lesen
+        return s
+    }
 }

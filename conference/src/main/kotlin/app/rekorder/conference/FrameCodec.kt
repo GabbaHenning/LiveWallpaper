@@ -55,10 +55,11 @@ object FrameCodec {
     }
 
     private fun writeFrame(out: OutputStream, type: Int, payload: ByteArray) {
-        val head = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN)
-        head.putInt(type).putInt(payload.size)
-        out.write(head.array())
-        out.write(payload)
+        // Header + Payload in EINEM write, damit parallele Schreibzugriffe keine zerlegten Frames erzeugen
+        val frame = ByteArray(8 + payload.size)
+        ByteBuffer.wrap(frame).order(ByteOrder.BIG_ENDIAN).putInt(type).putInt(payload.size)
+        System.arraycopy(payload, 0, frame, 8, payload.size)
+        out.write(frame)
         out.flush()
     }
 
