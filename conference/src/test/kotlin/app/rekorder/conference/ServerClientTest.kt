@@ -4,7 +4,9 @@ import app.rekorder.dsp.Wav
 import java.io.File
 import javax.net.ssl.SSLHandshakeException
 import kotlin.io.path.createTempDirectory
+import kotlin.math.roundToInt
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -35,8 +37,13 @@ class ServerClientTest {
             assertNotNull(mixed)
             val data = Wav.read(mixed!!)
             assertEquals(16000, data.sampleRate)
-            assertTrue(data.samples.size >= 1500, "mindestens ~100 ms + Frames (Sync-Offset kann klein negativ sein), war: ${data.samples.size}")
-            assertTrue(containsSubarray(data.samples, shortArrayOf(1000, -1000, 500)), "Audio-Frame fehlt im Mix")
+            // Exakt: Versatz ist die Startverzögerung (RTT/2, >= 0); Länge und Position müssen stimmen
+            val offSamples = (client.offsetMs.roundToInt().toLong() * 16000 / 1000).toInt()
+            assertEquals(1602 + offSamples, data.samples.size)
+            assertContentEquals(
+                shortArrayOf(1000, -1000, 500),
+                data.samples.copyOfRange(offSamples, offSamples + 3),
+            )
             client.close()
         } finally {
             dir.deleteRecursively()
