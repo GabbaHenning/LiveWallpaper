@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 class WavTest {
     @Test
     fun roundTripKeepsSamplesAndDuration() {
-        val f = File.createTempFile("rt", ".wav").apply { deleteOnExit() }
+        val f = File.createTempFile("roundtrip", ".wav").apply { deleteOnExit() }
         val src = ShortArray(1000) { (it * 37 % 65536 - 32768).toShort() }
         Wav.write(f, 16000, src)
 
@@ -27,7 +27,7 @@ class WavTest {
 
     @Test
     fun writerPatchesHeaderLengthOnClose() {
-        val f = File.createTempFile("wr", ".wav").apply { deleteOnExit() }
+        val f = File.createTempFile("writer", ".wav").apply { deleteOnExit() }
         WavWriter(f, 44100).use { w ->
             w.write(ShortArray(4410) { 100 })
             w.write(ShortArray(4410) { -100 })
