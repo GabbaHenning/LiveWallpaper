@@ -89,6 +89,11 @@ class ConferenceClient(
         synchronized(writeLock) { FrameCodec.writeAudio(out!!, seq, timestampMs, pcm) }
     }
 
+    /** Sendet einen Ping (Antwort-Pong landet im [listen]-Callback). */
+    fun ping(t: Long) {
+        synchronized(writeLock) { FrameCodec.writeControl(out!!, Msg.Ping(t)) }
+    }
+
     fun start(t0: Long) = synchronized(writeLock) { FrameCodec.writeControl(out!!, Msg.Start(t0)) }
 
     fun stop(t0: Long) = synchronized(writeLock) { FrameCodec.writeControl(out!!, Msg.Stop(t0)) }
