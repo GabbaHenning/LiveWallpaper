@@ -26,6 +26,11 @@ object Recordings {
     fun byName(context: Context, name: String): File =
         File(dir(context), name.substringAfterLast('/').substringAfterLast('\\'))
 
+    /** Arbeitskopie einer Aufnahme: enthält Änderungen, die noch nicht gespeichert sind. */
+    fun workDir(context: Context): File = File(context.filesDir, "work").apply { mkdirs() }
+
+    fun workFile(context: Context, file: File): File = File(workDir(context), file.name)
+
     /** Sicherungskopie für "Rückgängig" (nur eine Stufe). */
     fun undoFile(context: Context, file: File): File = File(undoDir(context), file.name)
 
@@ -54,6 +59,7 @@ object Recordings {
     fun delete(context: Context, file: File) {
         file.delete()
         undoFile(context, file).delete()
+        workFile(context, file).delete()
     }
 
     /** Anzeigetitel aus dem Dateinamen, z. B. "Aufnahme 29.11.2026 17:22". */
