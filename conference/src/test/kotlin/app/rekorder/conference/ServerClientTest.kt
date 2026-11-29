@@ -77,14 +77,4 @@ class ServerClientTest {
             dir.deleteRecursively()
         }
     }
-
-    private fun containsSubarray(haystack: ShortArray, needle: ShortArray): Boolean {
-        outer@ for (i in 0..haystack.size - needle.size) {
-            for (j in needle.indices) {
-                if (haystack[i + j] != needle[j]) continue@outer
-            }
-            return true
-        }
-        return false
-    }
 }
