@@ -22,7 +22,7 @@ Geplant, noch nicht gebaut: Konferenzmodus (siehe unten).
 |---|---|
 | `dsp/` | Reines Kotlin ohne Android: WAV lesen/schreiben (`Wav.kt`), FFT (`Fft.kt`), Bearbeitung (`AudioEdit.kt`), Rauschunterdrückung per spektraler Subtraktion (`Denoiser.kt`), Konferenz-Mischung und Zeitabgleich (`ConferenceMix.kt`). Hat Unit-Tests. |
 | `app/` | Android-App mit Jetpack Compose |
-| `conference/` | Reines Kotlin/JVM, Phase 1 Konferenzmodus (PR #2): Frame-Protokoll (`FrameCodec`), Steuer-Nachrichten (`Protocol`/`Msg`), minimaler JSON-Codec (`Json`), Sync-Helfer (`Sync.kt`, nutzt `dsp` `ClockSync`/`ConferenceMix`). Unit-Tests vorhanden, noch nicht lokal gelaufen (siehe Stand). |
+| `conference/` | Reines Kotlin/JVM, Konferenzmodus Phase 1+2 (PR #2): Frame-Protokoll (`FrameCodec`), Steuer-Nachrichten (`Protocol`/`Msg`), JSON-Codec (`Json`), Sync-Helfer (`Sync.kt`, nutzt `dsp` `ClockSync`/`ConferenceMix`), TLS mit Fingerprint-Pinning (`Tls.kt`), QR-Payload (`RoomInfo.kt`), Audio-Spooling auf Datei (`SpoolWriter.kt`), blockweises Mischen (`BlockMixer.kt`), Master/Teilnehmer (`ConferenceServer.kt`/`ConferenceClient.kt`). Unit-Tests grün (siehe Stand). |
 
 Wichtige Dateien in `app/src/main/kotlin/app/rekorder/`:
 - `MainActivity.kt`: Start, Theme, Fehlerprotokoll-Initialisierung
@@ -58,7 +58,7 @@ Was nachweislich lief (laut Rückmeldung des Entwicklers):
 
 Was noch nicht durch einen Build bestätigt ist:
 - Fehlerprotokoll (`AppLog.kt`), Umbenennen, neues Startseiten-Layout, Speichern in der Editor-Leiste. Die Änderungen wurden nur per Skript auf fehlende Imports geprüft. Bitte baue neu, bevor du sie als fertig betrachtest.
-- `conference/`-Modul (Phase 1 Konferenzmodus, PR #2): Unit-Tests sind geschrieben, aber in der Assistenten-Umgebung nicht ausführbar (kein JDK, Proxy blockt Gradle-Downloads). Bitte `./gradlew :conference:test` in Android Studio laufen lassen.
+- `./gradlew :conference:test` (PR #2, Phasen 1+2) und `./gradlew :app:assembleDebug` liefen grün in Android Studio (bestätigt durch Entwickler): JsonTest, ProtocolTest, FrameCodecTest, SyncTest, TlsTest, RoomInfoTest, BlockMixerTest, ServerClientTest.
 
 Hinweis zur Entwicklungsumgebung: In der Arbeitsumgebung des Assistenten scheitern Gradle-Downloads am Proxy (zufällige 404-Fehler). Deshalb wird in Android Studio gebaut, nicht dort.
 
@@ -81,13 +81,13 @@ Festgelegt:
 
 Design: `docs/KONFERENZMODUS.md` (PR #2).
 
-Phase 1 gebaut (PR #2, Modul `conference/`): Frame-Protokoll (`FrameCodec`), Steuer-Nachrichten (`Protocol`/`Msg`), JSON-Codec (`Json`), Sync-Helfer (`Sync.kt`). Noch nicht lokal getestet (kein JDK in der Assistenten-Umgebung).
+Phase 1+2 gebaut und getestet grün (PR #2, Modul `conference/`): Frame-Protokoll (`FrameCodec`), Steuer-Nachrichten (`Protocol`/`Msg`), JSON-Codec (`Json`), Sync-Helfer (`Sync.kt`), TLS+Pinning (`Tls.kt`), QR-Payload (`RoomInfo.kt`), SpoolWriter, BlockMixer, ConferenceServer/ConferenceClient.
 
 Bereits im Code und wird verwendet (nicht neu geschrieben):
 - `ConferenceMix.mix`: richtet Spuren mit Startversatz aus und addiert sie. Überlappungen werden durch die Wurzel der Anzahl gleichzeitiger Spuren geteilt. (genutzt von `conference/Sync.kt`)
 - `ClockSync`: Zeitabgleich nach dem NTP-Prinzip, wählt die Messung mit der kürzesten Laufzeit. (genutzt von `conference/Sync.kt`)
 
-Offen: TLS-Verbindungsaufbau (Master-Server/Teilnehmer-Client), QR-Join, Live-Streaming mit Jitter-Puffer, Oberfläche für Master und Teilnehmer, mDNS-Netzwerkerkennung (v2).
+Offen (Phase 3): Einbindung in die App – QR-Anzeige/-Scan, UI (Hub/Room), Live-Streaming vom Mikrofon, `INTERNET`-Permission + README-Claim-Anpassung; dann Zwei-Geräte-Test im echten WLAN. mDNS-Netzwerkerkennung (v2).
 
 Permission-Entscheidung: WLAN-Verbindungen brauchen `INTERNET`, das kollidiert mit „keine INTERNET-Berechtigung". Optionen und Empfehlung (WLAN+TLS, Netzwerk-Code gekapselt in `conference/`, README-Claim wird mit der Implementierung angepasst) stehen in `docs/KONFERENZMODUS.md`. Entscheidung des Entwicklers steht aus.
 
