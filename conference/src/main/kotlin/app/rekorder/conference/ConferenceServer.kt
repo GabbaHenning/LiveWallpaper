@@ -34,6 +34,7 @@ class ConferenceServer(
     val onEvent: (String) -> Unit = {},
     val onMaxDuration: (() -> Unit)? = null,
     val onGapClamped: ((skippedMs: Long) -> Unit)? = null,
+    val handshakeTimeoutMs: Int = HANDSHAKE_TIMEOUT_MS,
 ) {
     companion object {
         const val MAX_DURATION_MS = 2L * 3600 * 1000
@@ -63,7 +64,7 @@ class ConferenceServer(
 
     inner class Session(val id: Int, val name: String, val socket: SSLSocket, val out: OutputStream) {
         val writeLock = Any() // alle Schreibzugriffe auf diesen Socket laufen darüber
-        val spool = SpoolWriter(File(spoolDir, "track_$id.pcm"), sampleRate, onGapClamped)
+        val spool = SpoolWriter(File(spoolDir, "track_$id.pcm"), sampleRate, onGapClamped = onGapClamped)
         @Volatile
         var offsetMs = 0.0
     }
@@ -125,7 +126,7 @@ class ConferenceServer(
     private fun handle(socket: SSLSocket) {
         var session: Session? = null
         try {
-            socket.soTimeout = HANDSHAKE_TIMEOUT_MS // tote Gegenstellen ohne Hello hängen nicht ewig
+            socket.soTimeout = handshakeTimeoutMs // tote Gegenstellen ohne Hello hängen nicht ewig
             socket.startHandshake()
             val inp = socket.getInputStream()
             val out = socket.getOutputStream()

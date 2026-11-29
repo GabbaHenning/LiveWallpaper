@@ -19,7 +19,8 @@ import java.nio.ByteOrder
 class SpoolWriter(
     val file: File,
     private val sampleRate: Int,
-    private val onGapClamped: ((skippedMs: Long) -> Unit)? = null,
+    private val maxTrackMs: Long = MAX_TRACK_MS,
+    private val onGapClamped: ((skippedMs: Long) -> Unit)? = null, // letzter Param, damit Trailing-Lambda weiter klappt
 ) : Closeable {
     private val raf = RandomAccessFile(file, "rw")
     private val lock = Any()
@@ -60,8 +61,8 @@ class SpoolWriter(
                 writeZeros((start - written).toInt())
             }
 
-            // 3) Die Spur selbst auf MAX_TRACK_MS begrenzen.
-            val room = msToSamples(MAX_TRACK_MS) - start
+            // 3) Die Spur selbst auf maxTrackMs begrenzen.
+            val room = msToSamples(maxTrackMs) - start
             if (room <= 0) return@synchronized
             if (data.size > room) data = data.copyOf(room.toInt())
 
